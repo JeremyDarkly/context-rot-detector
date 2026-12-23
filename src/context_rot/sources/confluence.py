@@ -24,6 +24,7 @@ COLLEAGUE_ACCOUNT_IDS = (
     "712020:199beea5-f2d5-4a80-92b5-22ef57edce87",  # Eric Pietrowicz
     "712020:43f81961-31b0-49a7-9336-5422e39f825d",  # Paul Loeb
     "712020:c86d8492-c5ba-4d90-994e-12003ae330b8",  # Gautam Baghel
+    "712020:bad80cde-0f00-42ca-a45c-695fd886791d",  # Kirsten Ealy
 )
 
 SEARCH_EXPAND = ",".join(

@@ -34,7 +34,7 @@ Not started. Waiting on IT for whether I can use an Internal OAuth client in a c
 
 ## Scope
 
-Pages created by me or four colleagues:
+Pages created by me or five colleagues:
 
 | Person | Account ID |
 |---|---|
@@ -43,15 +43,16 @@ Pages created by me or four colleagues:
 | Eric Pietrowicz | `712020:199beea5-f2d5-4a80-92b5-22ef57edce87` |
 | Paul Loeb | `712020:43f81961-31b0-49a7-9336-5422e39f825d` |
 | Gautam Baghel | `712020:c86d8492-c5ba-4d90-994e-12003ae330b8` |
+| Kirsten Ealy | `712020:bad80cde-0f00-42ca-a45c-695fd886791d` |
 
 ```
-type = page AND (creator = currentUser() OR creator in ("712020:b317fa59-e7fe-41fb-bb1d-575fefb85047", "712020:199beea5-f2d5-4a80-92b5-22ef57edce87", "712020:43f81961-31b0-49a7-9336-5422e39f825d", "712020:c86d8492-c5ba-4d90-994e-12003ae330b8"))
+type = page AND (creator = currentUser() OR creator in ("712020:b317fa59-e7fe-41fb-bb1d-575fefb85047", "712020:199beea5-f2d5-4a80-92b5-22ef57edce87", "712020:43f81961-31b0-49a7-9336-5422e39f825d", "712020:c86d8492-c5ba-4d90-994e-12003ae330b8", "712020:bad80cde-0f00-42ca-a45c-695fd886791d"))
 ```
 
-161 pages as of 2026-12-23. Results only include pages I have permission to view.
+183 pages as of 2026-12-23. Results only include pages I have permission to view.
 
 Endpoints:
-- Inventory: `GET /wiki/rest/api/search?cql=...&limit=50&start=N&expand=content.history,content.space`, paging until a page returns fewer than `limit` results
+- Inventory: `GET /wiki/rest/api/search?cql=...&limit=50&expand=content.history,content.history.lastUpdated,content.space,content.version`. CQL search **ignores `start`** (it returns the same first page forever); page by passing the `cursor` from `_links.next` until there is no `next`.
 - Body: `GET /wiki/rest/api/content/{id}?expand=body.storage,version`
 
 ## Architecture
