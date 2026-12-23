@@ -77,7 +77,8 @@ Rot means the period ended, the project shipped or stopped, or a newer version e
 
 v3 follows the hand labels where v2 followed the models. These calls are the least settled:
 
-- **`stub` vs `template`.** No label uses `stub`. Empty drafts and unfilled default pages are labeled `template`, so v3 narrows `stub` to pages that are only a link or a title. Decide whether `stub` should go, or check whether its key (E) is being missed.
+- **`stub` vs `template`.** In the first 45 labels no page uses `stub`: empty drafts and unfilled default pages are labeled `template`, so v3 narrows `stub` to pages that are only a link or a title. In the held-out set, an unfilled personal-space overview is labeled `personal-admin` + `stub`, and all four models call it `template`. Settle what an unfilled page is.
+- **Demo guides.** v1–v3 list demo guides under `enablement`, but a held-out demo guidebook is labeled `reference`, and all four models said `enablement`. Either the label or the listed example should change.
 - **Pitches: `opinion` vs `spec`.** All four models call vision docs and pitches `spec`; the labels call them `opinion`. It matters for rot: `opinion` is a snapshot, judged by whether it was superseded, and `spec` is time-bound, judged by whether the project shipped or stopped.
 - **Build-vs-partner pages.** The labels split them: one build-vs-partner page is `decision-record`, another (a situation assessment ending in a recommendation) is `research`. v3's situation-assessment rule moved the first to `research` for all four models. Find what separates the two, or accept one type for both.
 - **Meetings with decisions.** One label (a recurring team meeting marked `decision-record`) goes against the `meeting-notes` rule. The rule stays for now.

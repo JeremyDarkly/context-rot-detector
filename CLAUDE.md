@@ -91,6 +91,6 @@ Endpoints:
 
 1. ~~Port the bash inventory loop to a Python `confluence` source module and write the snapshot~~ (done: `uv run rot-inventory`)
 2. Label all pages for type, and a subset for rot, with `uv run rot-label` ([docs/labeling.md](docs/labeling.md))
-3. Compare page-type classifiers against the labels: Jev (judge config) vs Haiku/Sonnet/Opus on Bedrock (completion config) vs macro/template rules
+3. ~~Compare page-type classifiers against the labels~~ (done: Jev, `page-type-jev`, is the typing step. On a random held-out 15 under taxonomy v3 it scored 73% vs 53–60% for Haiku/Sonnet/Opus, at $0.009 per 183 pages. Scripts: `experiments/type_pilot_*.py`)
 4. Define the reference corpus and the first rubric version
 5. Inventory + triage, then the per-doc fan-out
