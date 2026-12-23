@@ -30,7 +30,7 @@ Not started. Waiting on IT for whether I can use an Internal OAuth client in a c
 
 ### Other secrets
 
-All in the macOS Keychain, account `$USER`: `ld-sdk-key`, `ld-api-token` (LaunchDarkly REST), `typesafe-api-key`. Bedrock uses the AWS SSO profile, so no key.
+All in the macOS Keychain, account `$USER`: `ld-sdk-key`, `ld-api-token` (LaunchDarkly REST), `typesafe-api-key`. Bedrock uses an AWS SSO profile, so no key. Use the `Administrator-…` profile, as the other demo repos do; the `BedrockDemoEngineer` role has no `bedrock:InvokeModel`. On that account Sonnet 5.6 fails with an AWS Marketplace subscription error, so the pilot uses Sonnet 5.5. Newer Claude models on Bedrock reject `temperature`.
 
 ### Keychain prompts
 

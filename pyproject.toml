@@ -16,6 +16,7 @@ rot-label = "context_rot.labeling.server:main"
 [dependency-groups]
 dev = ["pytest>=8"]
 experiments = [
+    "boto3>=1.45.7",
     "launchdarkly-ai-server[ld]==1.4.0",
     "launchdarkly-ai-typesafe==1.1.0",
     "numpy>=2.5.5",

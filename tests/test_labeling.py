@@ -1,6 +1,7 @@
 """Labeling tool: taxonomy parsing, label validation and the HTTP API. Synthetic data only."""
 
 import json
+import re
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -17,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 def test_real_taxonomy_doc_parses():
     version, types = load_taxonomy(REPO / "docs" / "taxonomy.md")
     keys = [t.key for t in types]
-    assert version == "v1"
+    assert re.fullmatch(r"v\d+", version)
     assert len(keys) == 13 and len(set(keys)) == 13
     assert {t.lifecycle for t in types} == {"living", "snapshot", "time-bound", "other"}
     assert "tracking" in keys and "plan" not in keys

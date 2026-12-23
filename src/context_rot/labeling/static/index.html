@@ -29,6 +29,7 @@
   ul.pages li.done .dot { background: var(--ok); border-color: var(--ok); }
   ul.pages li.done.rot .dot { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--ok); }
   ul.pages li.skipped .dot { background: var(--line); border-color: var(--muted); }
+  ul.pages li.queue-end { border-bottom: 1px dashed var(--line); margin-bottom: 4px; padding-bottom: 10px; }
   ul.pages li .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { padding: 22px 28px 60px; }
   main h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; }
@@ -79,6 +80,7 @@
       <h1>Label pages</h1>
       <div class="bar"><div id="bar"></div></div>
       <div class="counts"><span id="count"></span><span id="tax"></span></div>
+      <div class="counts" id="queueCount" hidden></div>
       <label><input type="checkbox" id="onlyTodo"> Hide labeled pages</label>
     </div>
     <ul class="pages" id="list"></ul>
@@ -139,9 +141,17 @@ async function api(path, opts) { const r = await fetch(path, opts); const j = aw
 async function init() {
   schema = await api("/api/schema");
   pages = await api("/api/pages");
+  // #queue=id1,id2,... puts those pages first, in that order (a priority batch).
+  const queue = (new URLSearchParams(location.hash.slice(1)).get("queue") || "").split(",").filter(Boolean);
+  if (queue.length) {
+    const rank = new Map(queue.map((id, i) => [id, i]));
+    pages.forEach(p => p.queued = rank.has(p.id));
+    pages = [...pages.filter(p => p.queued).sort((a, b) => rank.get(a.id) - rank.get(b.id)), ...pages.filter(p => !p.queued)];
+  }
   $("tax").textContent = "taxonomy " + schema.taxonomy_version;
   buildForm();
-  const firstTodo = pages.findIndex(p => !p.labeled);
+  // A queue starts at its first page, labeled or not, so a queue also works for relabeling.
+  const firstTodo = pages.some(p => p.queued) ? 0 : pages.findIndex(p => !p.labeled);
   await go(firstTodo >= 0 ? firstTodo : 0);
 }
 
@@ -210,9 +220,12 @@ function renderList() {
   const done = pages.filter(p => p.labeled).length, rot = pages.filter(p => p.has_rot).length;
   $("count").textContent = `${done} / ${pages.length} labeled · ${rot} with rot`;
   $("bar").style.width = (100 * done / pages.length) + "%";
+  const queued = pages.filter(p => p.queued), lastQ = queued.length - 1;
+  $("queueCount").hidden = !queued.length;
+  $("queueCount").textContent = `Priority batch: ${queued.filter(p => p.savedNow).length} / ${queued.length} saved since you opened this link`;
   const hide = $("onlyTodo").checked;
-  $("list").innerHTML = pages.map((p, i) => (hide && p.labeled && i !== idx) ? "" :
-    `<li data-i="${i}" class="${i === idx ? "current" : ""} ${p.labeled ? "done" : ""} ${p.has_rot ? "rot" : ""} ${p.skipped ? "skipped" : ""}" title="${esc(p.title)}">
+  $("list").innerHTML = pages.map((p, i) => (hide && p.labeled && !p.queued && i !== idx) ? "" :
+    `<li data-i="${i}" class="${i === idx ? "current" : ""} ${p.labeled ? "done" : ""} ${p.has_rot ? "rot" : ""} ${p.skipped ? "skipped" : ""} ${i === lastQ ? "queue-end" : ""}" title="${esc(p.title)}">
        <span class="dot"></span><span class="t">${esc(p.title)}</span></li>`).join("");
   $("list").querySelectorAll("li").forEach(li => li.onclick = () => go(+li.dataset.i));
   const cur = $("list").querySelector("li.current"); if (cur) cur.scrollIntoView({ block: "nearest" });
@@ -264,14 +277,15 @@ async function persist(skipped) {
   }
   try { await api("/api/label/" + pages[idx].id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   catch (e) { status(e.message, true); return false; }
-  Object.assign(pages[idx], { labeled: true, has_rot: !!body.rot, skipped: !!skipped });
+  Object.assign(pages[idx], { labeled: true, has_rot: !!body.rot, skipped: !!skipped, savedNow: true });
   dirty = false;
   return true;
 }
 
 async function save(skipped) {
   if (!(await persist(skipped))) return;
-  let next = pages.findIndex((p, i) => i > idx && !p.labeled);
+  // Inside a queue, Enter goes to the next queued page even if it is already labeled.
+  let next = pages[idx].queued && pages[idx + 1]?.queued ? idx + 1 : pages.findIndex((p, i) => i > idx && !p.labeled);
   if (next < 0) next = pages.findIndex(p => !p.labeled);
   await go(next >= 0 ? next : idx);
   if (next < 0) status("All pages labeled 🎉");
@@ -297,6 +311,8 @@ document.addEventListener("keydown", e => {
 });
 
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+// Pasting a new #queue= link into an open tab changes only the hash, which doesn't reload the page.
+window.addEventListener("hashchange", () => location.reload());
 
 init().catch(e => { $("page").innerHTML = `<p class="status err">${esc(e.message)}</p>`; });
 </script>
