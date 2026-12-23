@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label pages · context-rot-bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e3e2dd;
+    --accent: #3b5bdb; --accent-soft: #e7ecfd; --ok: #2b8a3e; --warn: #b7791f; --bad: #c92a2a;
+    --living: #2b8a3e; --snapshot: #1c7ed6; --time-bound: #b7791f; --other: #6b6b66;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .app { display: grid; grid-template-columns: 280px 1fr 380px; height: 100vh; }
+  aside, main, section.form { overflow: auto; }
+  aside { border-right: 1px solid var(--line); background: var(--panel); }
+  .progress { position: sticky; top: 0; background: var(--panel); padding: 14px 14px 10px; border-bottom: 1px solid var(--line); z-index: 1; }
+  .progress h1 { font-size: 15px; margin: 0 0 6px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .progress .counts { color: var(--muted); font-size: 12px; margin-top: 6px; display: flex; justify-content: space-between; }
+  .progress label { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  ul.pages { list-style: none; margin: 0; padding: 4px 0; }
+  ul.pages li { padding: 6px 14px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; border-left: 3px solid transparent; }
+  ul.pages li:hover { background: var(--bg); }
+  ul.pages li.current { background: var(--accent-soft); border-left-color: var(--accent); }
+  ul.pages li .dot { flex: 0 0 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted); margin-top: 3px; }
+  ul.pages li.done .dot { background: var(--ok); border-color: var(--ok); }
+  ul.pages li.done.rot .dot { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--ok); }
+  ul.pages li.skipped .dot { background: var(--line); border-color: var(--muted); }
+  ul.pages li .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  main { padding: 22px 28px 60px; }
+  main h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 14px; }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .meta a { color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 14px; }
+  .chip { font-size: 11.5px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; color: var(--muted); }
+  .block-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 4px; }
+  ol.headings { margin: 0; padding-left: 20px; color: #3d3d3a; }
+  .excerpt { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; max-width: 80ch; }
+  .trunc { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  section.form { border-left: 1px solid var(--line); background: var(--panel); padding: 16px 16px 90px; }
+  .form h3 { font-size: 13px; margin: 14px 0 6px; display: flex; justify-content: space-between; align-items: baseline; }
+  .form h3:first-child { margin-top: 0; }
+  .form h3 small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+  .lc { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 3px; font-weight: 600; }
+  .types button { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; width: 100%; text-align: left; align-items: baseline;
+    background: none; border: 1px solid transparent; border-radius: 5px; padding: 4px 6px; cursor: pointer; font: inherit; color: inherit; }
+  .types button:hover { background: var(--bg); }
+  .types button .k { font: 600 11px ui-monospace, Menlo, monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; text-align: center; }
+  .types button .d { grid-column: 2 / 4; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  .types button.primary { background: var(--accent); color: #fff; }
+  .types button.primary .k, .types button.primary .d { color: #e8ecff; border-color: #6f87e6; }
+  .types button.secondary { border-color: var(--accent); background: var(--accent-soft); }
+  .types button .tag { font-size: 10.5px; }
+  .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+  .seg button { border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 6px; cursor: pointer; font: inherit; text-align: left; }
+  .seg button .k { font: 600 11px ui-monospace, Menlo, monospace; color: var(--muted); margin-right: 4px; }
+  .seg button.on { border-color: var(--accent); background: var(--accent-soft); }
+  .checks label { display: flex; gap: 6px; align-items: baseline; font-size: 13px; padding: 2px 0; cursor: pointer; }
+  input[type=text], textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+  textarea { min-height: 54px; resize: vertical; }
+  .actions { position: fixed; bottom: 0; right: 0; width: 380px; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 8px; align-items: center; }
+  .actions button { font: inherit; border-radius: 5px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); }
+  .actions button.save { background: var(--accent); color: #fff; border-color: var(--accent); flex: 1; }
+  .actions .status { font-size: 12px; color: var(--muted); }
+  .status.err { color: var(--bad); }
+  .help { font-size: 12px; color: var(--muted); margin-top: 16px; line-height: 1.6; }
+  kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; background: var(--bg); }
+  .rot-off { opacity: .45; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="progress">
+      <h1>Label pages</h1>
+      <div class="bar"><div id="bar"></div></div>
+      <div class="counts"><span id="count"></span><span id="tax"></span></div>
+      <label><input type="checkbox" id="onlyTodo"> Hide labeled pages</label>
+    </div>
+    <ul class="pages" id="list"></ul>
+  </aside>
+
+  <main id="page"><p style="color:var(--muted)">Loading…</p></main>
+
+  <section class="form">
+    <h3>Primary type <small>key · Shift+key for secondary</small></h3>
+    <div class="types" id="types"></div>
+
+    <h3>Rot <small>optional</small></h3>
+    <div class="seg" id="rotStatus"></div>
+    <div id="rotDetail" class="rot-off">
+      <div class="block-title">Micro: claims</div>
+      <div class="checks" id="micro"></div>
+      <div class="block-title">Macro: purpose</div>
+      <div class="checks" id="macro"></div>
+      <div id="supWrap" style="display:none;margin-top:6px">
+        <input type="text" id="supersededBy" placeholder="Replaced by (URL or title)">
+      </div>
+      <div class="block-title">Recommendation</div>
+      <div class="seg" id="rec"></div>
+    </div>
+
+    <h3>Note</h3>
+    <textarea id="note" placeholder="Why, or anything odd about this page"></textarea>
+
+    <div class="help">
+      <kbd>Enter</kbd> save and go to the next unlabeled page · <kbd>←</kbd> <kbd>→</kbd> previous / next ·
+      <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save from a text box · <kbd>Esc</kbd> leave a text box ·
+      <kbd>s</kbd> skip the page · <kbd>o</kbd> open in Confluence
+    </div>
+  </section>
+</div>
+<div class="actions">
+  <button class="save" id="save">Save and next</button>
+  <button id="skip" title="Skip (s)">Skip</button>
+  <span class="status" id="status"></span>
+</div>
+
+<script>
+const TYPE_KEYS = ["Digit1","Digit2","Digit3","Digit4","Digit5","Digit6","Digit7","Digit8","Digit9","Digit0","KeyQ","KeyW","KeyE","KeyR","KeyT","KeyY"];
+const keyLabel = c => c.replace("Digit", "").replace("Key", "").toLowerCase();
+const ROT_KEYS = { current: "KeyC", "partly-stale": "KeyP", stale: "KeyX", unsure: "KeyU" };
+const LIFECYCLE_COLOR = { living: "var(--living)", snapshot: "var(--snapshot)", "time-bound": "var(--time-bound)", other: "var(--other)" };
+
+let schema, pages = [], idx = 0, current = null;
+let form = blank();
+
+function blank() { return { primary: null, secondary: new Set(), rotStatus: null, micro: new Set(), macro: new Set(), supersededBy: "", rec: null, note: "" }; }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function api(path, opts) { const r = await fetch(path, opts); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j; }
+
+async function init() {
+  schema = await api("/api/schema");
+  pages = await api("/api/pages");
+  $("tax").textContent = "taxonomy " + schema.taxonomy_version;
+  buildForm();
+  const firstTodo = pages.findIndex(p => !p.labeled);
+  await go(firstTodo >= 0 ? firstTodo : 0);
+}
+
+function buildForm() {
+  const t = $("types"); t.innerHTML = ""; let lc = null;
+  schema.types.forEach((ty, i) => {
+    if (ty.lifecycle !== lc) {
+      lc = ty.lifecycle;
+      const h = document.createElement("div"); h.className = "lc"; h.style.color = LIFECYCLE_COLOR[lc] || "var(--muted)"; h.textContent = lc; t.appendChild(h);
+    }
+    ty.code = TYPE_KEYS[i];
+    const b = document.createElement("button"); b.dataset.type = ty.key; b.title = ty.signs;
+    b.innerHTML = `<span class="k">${esc(keyLabel(ty.code))}</span><span>${esc(ty.key)}</span><span class="tag"></span><span class="d">${esc(ty.what)}</span>`;
+    b.onclick = e => { e.shiftKey ? toggleSecondary(ty.key) : setPrimary(ty.key); };
+    t.appendChild(b);
+  });
+  const seg = (el, entries, onclick, keys) => {
+    el.innerHTML = "";
+    for (const [k, label] of entries) {
+      const b = document.createElement("button"); b.dataset.val = k; b.title = label;
+      b.innerHTML = (keys && keys[k] ? `<span class="k">${keyLabel(keys[k])}</span>` : "") + esc(k);
+      b.onclick = () => onclick(k); el.appendChild(b);
+    }
+  };
+  seg($("rotStatus"), Object.entries(schema.rot_status), k => { form.rotStatus = form.rotStatus === k ? null : k; render(); }, ROT_KEYS);
+  seg($("rec"), Object.entries(schema.recommendations), k => { form.rec = form.rec === k ? null : k; render(); });
+  const checks = (el, entries, set) => {
+    el.innerHTML = "";
+    for (const [k, label] of entries) {
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="checkbox" data-val="${esc(k)}"> <span>${esc(label)}</span>`;
+      l.querySelector("input").onchange = e => { e.target.checked ? set().add(k) : set().delete(k); render(); };
+      el.appendChild(l);
+    }
+  };
+  checks($("micro"), Object.entries(schema.micro), () => form.micro);
+  checks($("macro"), Object.entries(schema.macro), () => form.macro);
+  $("supersededBy").oninput = e => form.supersededBy = e.target.value;
+  $("note").oninput = e => form.note = e.target.value;
+  $("save").onclick = () => save(false);
+  $("skip").onclick = () => save(true);
+  $("onlyTodo").onchange = renderList;
+}
+
+function setPrimary(k) { form.primary = form.primary === k ? null : k; form.secondary.delete(k); render(); }
+function toggleSecondary(k) { if (k === form.primary) return; form.secondary.has(k) ? form.secondary.delete(k) : form.secondary.add(k); render(); }
+
+function render() {
+  document.querySelectorAll("#types button").forEach(b => {
+    const k = b.dataset.type;
+    b.classList.toggle("primary", form.primary === k);
+    b.classList.toggle("secondary", form.secondary.has(k));
+    b.querySelector(".tag").textContent = form.primary === k ? "primary" : form.secondary.has(k) ? "secondary" : "";
+  });
+  document.querySelectorAll("#rotStatus button").forEach(b => b.classList.toggle("on", form.rotStatus === b.dataset.val));
+  document.querySelectorAll("#rec button").forEach(b => b.classList.toggle("on", form.rec === b.dataset.val));
+  document.querySelectorAll("#micro input").forEach(i => i.checked = form.micro.has(i.dataset.val));
+  document.querySelectorAll("#macro input").forEach(i => i.checked = form.macro.has(i.dataset.val));
+  $("rotDetail").classList.toggle("rot-off", !form.rotStatus || form.rotStatus === "current");
+  $("supWrap").style.display = form.macro.has("superseded") ? "" : "none";
+  $("supersededBy").value = form.supersededBy;
+  $("note").value = form.note;
+}
+
+function renderList() {
+  const done = pages.filter(p => p.labeled).length, rot = pages.filter(p => p.has_rot).length;
+  $("count").textContent = `${done} / ${pages.length} labeled · ${rot} with rot`;
+  $("bar").style.width = (100 * done / pages.length) + "%";
+  const hide = $("onlyTodo").checked;
+  $("list").innerHTML = pages.map((p, i) => (hide && p.labeled && i !== idx) ? "" :
+    `<li data-i="${i}" class="${i === idx ? "current" : ""} ${p.labeled ? "done" : ""} ${p.has_rot ? "rot" : ""} ${p.skipped ? "skipped" : ""}" title="${esc(p.title)}">
+       <span class="dot"></span><span class="t">${esc(p.title)}</span></li>`).join("");
+  $("list").querySelectorAll("li").forEach(li => li.onclick = () => go(+li.dataset.i));
+  const cur = $("list").querySelector("li.current"); if (cur) cur.scrollIntoView({ block: "nearest" });
+}
+
+async function go(i) {
+  idx = Math.max(0, Math.min(pages.length - 1, i));
+  current = await api("/api/page/" + pages[idx].id);
+  const l = current.label; form = blank();
+  if (l && !l.skipped) {
+    form.primary = l.primary; form.secondary = new Set(l.secondary || []);
+    if (l.rot) { form.rotStatus = l.rot.status; form.micro = new Set(l.rot.micro); form.macro = new Set(l.rot.macro); form.supersededBy = l.rot.superseded_by || ""; form.rec = l.rot.recommendation; }
+  }
+  if (l) form.note = l.note || "";
+  const d = current, date = s => s ? s.slice(0, 10) : "?";
+  $("page").innerHTML = `
+    <h2>${esc(d.title)}</h2>
+    <div class="meta">
+      <span>Space <b>${esc(d.container_name)}</b></span>
+      <span>Created <b>${date(d.created)}</b> by ${esc(d.creator_name)}</span>
+      <span>Modified <b>${date(d.last_modified)}</b>${d.age_days != null ? ` (${d.age_days} days ago)` : ""} by ${esc(d.last_modifier_name)}</span>
+      <span>Version <b>${esc(d.version)}</b> · ${d.words} words</span>
+      <a href="${esc(d.url)}" target="_blank" rel="noopener">Open in Confluence ↗</a>
+    </div>
+    ${d.macros.length ? `<div class="block-title">Macros</div><div class="chips">${d.macros.map(m => `<span class="chip">${esc(m)}</span>`).join("")}</div>` : ""}
+    ${d.headings.length ? `<div class="block-title">Headings</div><ol class="headings">${d.headings.map(h => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
+    <div class="block-title">Text</div>
+    <div class="excerpt">${esc(d.excerpt) || "<i>(empty)</i>"}</div>
+    ${d.truncated ? `<div class="trunc">Showing the first part of the page. Open it in Confluence for the rest.</div>` : ""}`;
+  $("page").scrollTop = 0;
+  status(l ? (l.skipped ? "Skipped earlier" : "Labeled " + l.labeled_at.slice(0, 16).replace("T", " ")) : "");
+  render(); renderList();
+}
+
+function status(msg, err) { const s = $("status"); s.textContent = msg; s.classList.toggle("err", !!err); }
+
+async function save(skipped) {
+  let body;
+  if (skipped) body = { skipped: true, note: form.note };
+  else {
+    if (!form.primary) { status("Pick a primary type first", true); return; }
+    body = { primary: form.primary, secondary: [...form.secondary], note: form.note };
+    if (form.rotStatus) body.rot = { status: form.rotStatus, micro: [...form.micro], macro: [...form.macro], superseded_by: form.supersededBy, recommendation: form.rec };
+  }
+  try { await api("/api/label/" + pages[idx].id, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
+  catch (e) { status(e.message, true); return; }
+  Object.assign(pages[idx], { labeled: true, has_rot: !!body.rot, skipped: !!skipped });
+  let next = pages.findIndex((p, i) => i > idx && !p.labeled);
+  if (next < 0) next = pages.findIndex(p => !p.labeled);
+  await go(next >= 0 ? next : idx);
+  if (next < 0) status("All pages labeled 🎉");
+}
+
+document.addEventListener("keydown", e => {
+  const inText = ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName) && document.activeElement.type !== "checkbox";
+  if (inText) {
+    if (e.key === "Escape") document.activeElement.blur();
+    else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(false); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const ty = schema && schema.types.find(t => t.code === e.code);
+  if (ty) { e.preventDefault(); e.shiftKey ? toggleSecondary(ty.key) : setPrimary(ty.key); return; }
+  const rot = Object.entries(ROT_KEYS).find(([, c]) => c === e.code);
+  if (rot && !e.shiftKey) { e.preventDefault(); form.rotStatus = form.rotStatus === rot[0] ? null : rot[0]; render(); return; }
+  if (e.key === "Enter") { e.preventDefault(); save(false); }
+  else if (e.code === "KeyS" && !e.shiftKey) { e.preventDefault(); save(true); }
+  else if (e.key === "ArrowRight") go(idx + 1);
+  else if (e.key === "ArrowLeft") go(idx - 1);
+  else if (e.key === "o" && current) window.open(current.url, "_blank", "noopener");
+});
+
+init().catch(e => { $("page").innerHTML = `<p class="status err">${esc(e.message)}</p>`; });
+</script>
+</body>
+</html>

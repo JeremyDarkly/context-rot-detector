@@ -83,13 +83,14 @@ Endpoints:
 
 ## Evaluation
 
-- Baseline: 20–30 of **my own** pages, hand-labeled (rotted or not, and why), mixing old and recent.
+- Baseline: hand labels in `labels/labels.json` (gitignored), made with `uv run rot-label`. Type for all pages; rot for a subset. Only 4 of the 183 pages are mine, so the rot subset includes colleagues' pages, mixing old and recent.
 - Every prompt or model change in AgentControl gets measured against the baseline before it counts.
 - Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
 
 ## Next up
 
-1. Port the bash inventory loop to a Python `confluence` source module and write the snapshot
-2. Build the labeling workflow for the baseline set
-3. Define the reference corpus and the first rubric version
-4. Inventory + triage, then the per-doc fan-out
+1. ~~Port the bash inventory loop to a Python `confluence` source module and write the snapshot~~ (done: `uv run rot-inventory`)
+2. Label all pages for type, and a subset for rot, with `uv run rot-label` ([docs/labeling.md](docs/labeling.md))
+3. Compare page-type classifiers against the labels: Jev (judge config) vs Haiku/Sonnet/Opus on Bedrock (completion config) vs macro/template rules
+4. Define the reference corpus and the first rubric version
+5. Inventory + triage, then the per-doc fan-out
