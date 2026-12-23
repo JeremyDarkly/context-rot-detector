@@ -1,0 +1,83 @@
+# context-rot-bot
+
+Scans documents written by me and a few colleagues (Confluence first, Drive later) and judges whether each one has gone stale: is it still useful and valid? Built as an AgentControl agent graph, as a proving ground for multi-agent patterns on LaunchDarkly and as field demo material.
+
+Tracking card: JMCGEE-81 (https://launchdarkly.atlassian.net/browse/JMCGEE-81)
+
+## Ground rules
+
+- **Read-only.** Nothing writes back to Confluence, Drive or Jira. Output is a list of proposals for me to review.
+- **Never print, log or commit secrets.** No tokens in code, `.env`, command arguments, test fixtures or debug output. Don't use `curl -v` or `set -x` on authenticated calls.
+- **Never commit fetched content.** `inventory.jsonl`, page bodies and run outputs contain internal pages, including other people's. They stay gitignored.
+- **Runs locally** until the scoring is trustworthy against the labeled baseline. Scheduling (GitHub Actions) comes later.
+
+## Auth
+
+### Confluence (working)
+
+- Scoped Atlassian API token, read-only classic scopes: `search:confluence`, `read:confluence-content.all`, `read:confluence-content.summary`, `read:confluence-space.summary`, `read:confluence-user`. No granular scopes, so use the **v1** endpoints.
+- Stored in macOS Keychain under service `confluence-rot-token`.
+  - Python: `keyring.get_password("confluence-rot-token", os.environ["USER"])`
+  - curl: pass credentials on stdin with `-K -` and `<<< "user = \"$EMAIL:$(security find-generic-password -s confluence-rot-token -w)\""`
+  - Re-storing: the interactive `security ... -w` prompt truncates input at 128 characters, and the token is longer. Pass the value with `-w "$TOKEN"` from a variable instead.
+- Base URL for scoped tokens: `https://api.atlassian.com/ex/confluence/$CLOUD_ID` (not the site URL). Basic auth with `email:token`.
+- The token expires; renewal is tracked in JMCGEE.
+- If the API returns "not permitted to use Confluence", the credentials were rejected and the request fell back to anonymous. Check the token and email first.
+
+### Drive (open)
+
+Not started. Waiting on IT for whether I can use an Internal OAuth client in a company GCP project (`drive.readonly`, desktop flow), or Glean API access as an alternative for both sources. Avoid domain-wide delegation.
+
+### Config
+
+`.env` (gitignored) holds non-secrets only: `CLOUD_ID`, `EMAIL`.
+
+## Scope
+
+Pages created by me or four colleagues:
+
+| Person | Account ID |
+|---|---|
+| me | `currentUser()` |
+| Marek Poliks | `712020:b317fa59-e7fe-41fb-bb1d-575fefb85047` |
+| Eric Pietrowicz | `712020:199beea5-f2d5-4a80-92b5-22ef57edce87` |
+| Paul Loeb | `712020:43f81961-31b0-49a7-9336-5422e39f825d` |
+| Gautam Baghel | `712020:c86d8492-c5ba-4d90-994e-12003ae330b8` |
+
+```
+type = page AND (creator = currentUser() OR creator in ("712020:b317fa59-e7fe-41fb-bb1d-575fefb85047", "712020:199beea5-f2d5-4a80-92b5-22ef57edce87", "712020:43f81961-31b0-49a7-9336-5422e39f825d", "712020:c86d8492-c5ba-4d90-994e-12003ae330b8"))
+```
+
+161 pages as of 2026-12-23. Results only include pages I have permission to view.
+
+Endpoints:
+- Inventory: `GET /wiki/rest/api/search?cql=...&limit=50&start=N&expand=content.history,content.space`, paging until a page returns fewer than `limit` results
+- Body: `GET /wiki/rest/api/content/{id}?expand=body.storage,version`
+
+## Architecture
+
+- **Sources** sit behind one interface: `list_docs()` and `get_content(doc_id)`. Confluence first; Drive, Jira or Glean plug in later without touching the graph.
+- **Inventory is plain code, not an agent.** List, fetch metadata, dedupe, snapshot to `inventory.jsonl`.
+- **The graph runs through the LaunchDarkly AI SDK** (`graph()`), with every agent defined as an AgentControl config. Don't hardcode prompts or models in this repo; that's the point of the exercise.
+- Graph shape:
+  1. Triage (cheap model): skip / light check / deep check
+  2. Per doc, in parallel: claim extraction → claim verification against the reference corpus (micro rot), and a purpose check including a search for newer docs that supersede it (macro rot)
+  3. Scoring: micro + macro under the rubric
+  4. Recommender: archive / update / merge into another doc / leave alone
+- **Rubric** is versioned config (an AgentControl prompt snippet) read by the scoring nodes, not an agent of its own.
+- **Judges:** node-level on claim verification, graph-level on the final per-doc verdict.
+- **Micro vs macro rot:** micro is claim-level (wrong versions, renamed features, broken links, departed owners, closed tickets described as open). Macro is purpose-level (project ended, audience gone, superseded). Superseded-doc detection is likely the most valuable output.
+- For other people's pages, the recommendation is "flag to the owner", not "fix".
+
+## Evaluation
+
+- Baseline: 20–30 of **my own** pages, hand-labeled (rotted or not, and why), mixing old and recent.
+- Every prompt or model change in AgentControl gets measured against the baseline before it counts.
+- Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
+
+## Next up
+
+1. Port the bash inventory loop to a Python `confluence` source module and write the snapshot
+2. Build the labeling workflow for the baseline set
+3. Define the reference corpus and the first rubric version
+4. Inventory + triage, then the per-doc fan-out
