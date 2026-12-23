@@ -78,18 +78,16 @@ class ConfluenceSource:
     @classmethod
     def from_env(cls, **kwargs: Any) -> ConfluenceSource:
         """CLOUD_ID and EMAIL from the environment, token from the Keychain."""
-        import keyring
+        from .. import secrets
 
         cloud_id = os.environ.get("CLOUD_ID")
         email = os.environ.get("EMAIL")
         if not cloud_id or not email:
             raise ConfluenceError("CLOUD_ID and EMAIL must be set (see .env.example)")
-        token = keyring.get_password(KEYRING_SERVICE, os.environ["USER"])
-        if not token:
-            raise ConfluenceError(
-                f"No token in Keychain under service {KEYRING_SERVICE!r} "
-                f"for account {os.environ['USER']!r}"
-            )
+        try:
+            token = secrets.get(KEYRING_SERVICE)
+        except secrets.MissingSecret as e:
+            raise ConfluenceError(str(e)) from None
         return cls(cloud_id, email, token, **kwargs)
 
     # --- HTTP ---------------------------------------------------------------

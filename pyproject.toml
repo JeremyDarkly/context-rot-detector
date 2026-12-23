@@ -14,6 +14,12 @@ rot-inventory = "context_rot.inventory:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
+experiments = [
+    "launchdarkly-ai-server[ld]==1.4.0",
+    "launchdarkly-ai-typesafe==1.1.0",
+    "numpy>=2.5.5",
+    "scikit-learn>=1.10.0",
+]
 
 [build-system]
 requires = ["hatchling"]
