@@ -7,6 +7,7 @@ api.atlassian.com gateway URL, not the site URL. Nothing here writes back.
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections.abc import Iterator
 from typing import Any
@@ -159,6 +160,21 @@ class ConfluenceSource:
             format="confluence-storage",
             body=((data.get("body") or {}).get("storage") or {}).get("value", ""),
         )
+
+    def search(self, cql: str, limit: int = 10) -> list[tuple[Doc, str]]:
+        """One page of results for any CQL query, with Confluence's excerpt for each."""
+        data = self._get(
+            "/wiki/rest/api/search",
+            {"cql": cql, "limit": limit, "expand": SEARCH_EXPAND, "excerpt": "highlight"},
+        )
+        base = (data.get("_links") or {}).get("base")
+        out = []
+        for result in data.get("results", []):
+            doc = self._to_doc(result, site_base=base)
+            if doc is not None:
+                excerpt = re.sub(r"@@@(end)?hl@@@", "", result.get("excerpt") or "")
+                out.append((doc, excerpt.strip()))
+        return out
 
     # --- Mapping ------------------------------------------------------------
 

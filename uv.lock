@@ -144,8 +144,11 @@ name = "context-rot-bot"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "httpx" },
     { name = "keyring" },
+    { name = "launchdarkly-ai-server", extra = ["ld"] },
+    { name = "launchdarkly-ai-typesafe" },
     { name = "python-dotenv" },
 ]
 
@@ -154,26 +157,23 @@ dev = [
     { name = "pytest" },
 ]
 experiments = [
-    { name = "boto3" },
-    { name = "launchdarkly-ai-server", extra = ["ld"] },
-    { name = "launchdarkly-ai-typesafe" },
     { name = "numpy" },
     { name = "scikit-learn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.45.7" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "keyring", specifier = ">=25" },
+    { name = "launchdarkly-ai-server", extras = ["ld"], specifier = "==1.4.0" },
+    { name = "launchdarkly-ai-typesafe", specifier = "==1.1.0" },
     { name = "python-dotenv", specifier = ">=1.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
 experiments = [
-    { name = "boto3", specifier = ">=1.45.7" },
-    { name = "launchdarkly-ai-server", extras = ["ld"], specifier = "==1.4.0" },
-    { name = "launchdarkly-ai-typesafe", specifier = "==1.1.0" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "scikit-learn", specifier = ">=1.10.0" },
 ]

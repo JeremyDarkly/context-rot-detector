@@ -32,6 +32,27 @@ for each page (outside the graph, bounded concurrency):
 - Jev runs as a separate judge config call. Its result goes into the graph's input and variables.
 - The cost: we write the walker (about 100 lines) and we give up `graph().invoke`'s built-in handoff tracking. `run_node` still tracks each node and runs its judges.
 
+## As built
+
+| Node | Model | Does |
+|---|---|---|
+| `rot-triage` (root) | Haiku 5.5 | Routes `skip` / `light` / `deep` |
+| `rot-claims` | Sonnet 5.5 | Up to 8 checkable claims, each with a docs query |
+| `rot-verify` | Sonnet 5.5 | Supported / contradicted / unverifiable, from retrieved docs passages only |
+| `rot-purpose` | Sonnet 5.5 | Macro reasons and superseded-by, from site-wide candidates |
+| `rot-score` | Sonnet 5.5 | Final status and reasons under the `rot-rubric` snippet |
+| `rot-recommend` | Haiku 5.5 | leave / update / archive / merge, and flag-to-owner for colleagues' pages |
+
+Edges: triage → claims (`deep`), triage → purpose (`light`, `deep`), triage → score (`skip`), claims → verify → score, purpose → score, score → recommend. Corpus retrieval runs in code inside the input builders (`src/context_rot/pipeline/run.py`), not as nodes.
+
+```
+uv run rot-setup                    # snippet, six configs, graph (idempotent; --overwrite to reset prompts)
+uv run rot-run --labeled            # or --pages ID,ID, or --limit N --seed S
+uv run rot-report runs/rot/<run id> # report.md: rescore queue, agreement, disagreements
+```
+
+Once the configs exist, AgentControl owns the prompts and models; `nodes.py` is only the starting point. Results, proposals and reports go to `runs/rot/<run id>/` (gitignored). Judges aren't wired yet.
+
 ## Reference corpus
 
 | Source | Good for | Access today |
