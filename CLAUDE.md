@@ -91,7 +91,7 @@ Endpoints:
 
 1. ~~Port the bash inventory loop to a Python `confluence` source module and write the snapshot~~ (done: `uv run rot-inventory`)
 2. Label all pages for type, and a subset for rot, with `uv run rot-label` ([docs/labeling.md](docs/labeling.md))
-3. ~~Compare page-type classifiers against the labels~~ (done: Jev, `page-type-jev`, is the typing step. On a random held-out 15 under taxonomy v3 it scored 73% vs 53–60% for Haiku/Sonnet/Opus, at $0.009 per 183 pages. Scripts: `experiments/type_pilot_*.py`)
+3. ~~Compare page-type classifiers against the labels~~ (done: Jev, `page-type-jev`, is the typing step. On a random held-out 15 under taxonomy v3 it scored 73% vs 53–60% for Haiku/Sonnet/Opus, at $0.009 per 183 pages. Write-up with all the numbers: [docs/type-classifier-pilot.md](docs/type-classifier-pilot.md). Scripts: `experiments/type_pilot_*.py`)
 4. ~~Define the reference corpus and the first rubric version~~ (done, first cut: public docs searched locally + site-wide Confluence search; rubric v1 in [docs/rubric.md](docs/rubric.md), snippet `rot-rubric`)
 5. ~~Triage, then the per-doc fan-out~~ (done, first cut: `uv run rot-setup`, `rot-run`, `rot-report`; see [docs/agent-graph.md](docs/agent-graph.md))
 6. Rescore the rot labels (semi-reliable) from the report's queue link, then iterate on prompts and rubric against them
