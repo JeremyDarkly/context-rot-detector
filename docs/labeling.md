@@ -11,7 +11,13 @@ uv run --group experiments python experiments/cluster_pages.py   # optional: gro
 uv run rot-label                                    # then open http://127.0.0.1:8765
 ```
 
-The labeler works offline. It reads `inventory.jsonl` and the cached bodies, calls neither Confluence nor the Keychain, and listens only on `127.0.0.1`. Labels save to `labels/labels.json` (gitignored) after every page, so you can stop and come back at any time.
+The labeler works offline. It reads `inventory.jsonl` and the cached bodies, calls neither Confluence nor the Keychain, and listens only on `127.0.0.1`.
+
+**Where labels live:** `~/context-rot-data/labels.json`, or `$ROT_DATA_DIR/labels.json` if that's set in `.env`. They live outside the repo, so cleaning up a worktree can't remove them.
+- A label saves when you press Enter, and also when you leave a page you've changed, as long as it has a primary type. If you changed a page but gave it no type, the tool asks before discarding.
+- Each start copies the file to `backups/` with a timestamp and keeps the newest 30. Copies named `pre-move` are never pruned.
+- If labels are found at the old in-repo path `labels/labels.json`, the tool refuses to start, so your work can't be split across two files.
+- Run only one labeler at a time. Two servers would overwrite each other's saves.
 
 ## What to label
 
@@ -44,4 +50,4 @@ The labeler shows no suggested types. Pages are grouped by the structure cluster
 
 ## The file
 
-`labels/labels.json` maps page ids to labels. Each label records the `taxonomy_version` it was made under. If the taxonomy changes, relabel only the pages the change affects.
+`labels.json` maps page ids to labels. Each label records the `taxonomy_version` it was made under. If the taxonomy changes, relabel only the pages the change affects.

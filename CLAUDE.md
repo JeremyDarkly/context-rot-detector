@@ -83,7 +83,7 @@ Endpoints:
 
 ## Evaluation
 
-- Baseline: hand labels in `labels/labels.json` (gitignored), made with `uv run rot-label`. Type for all pages; rot for a subset. Only 4 of the 183 pages are mine, so the rot subset includes colleagues' pages, mixing old and recent.
+- Baseline: hand labels in `~/context-rot-data/labels.json` (outside the repo; `ROT_DATA_DIR` overrides it), made with `uv run rot-label`, with a backup on every start. Type for all pages; rot for a subset. Only 4 of the 183 pages are mine, so the rot subset includes colleagues' pages, mixing old and recent.
 - Every prompt or model change in AgentControl gets measured against the baseline before it counts.
 - Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
 

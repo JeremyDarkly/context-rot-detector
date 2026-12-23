@@ -1,7 +1,10 @@
 """Local labeling tool: `uv run rot-label`, then open http://127.0.0.1:8765.
 
-Reads inventory.jsonl and runs/cache/bodies/ (from experiments/fetch_bodies.py),
-writes labels/labels.json. Offline: no Confluence calls, no Keychain reads.
+Reads inventory.jsonl and runs/cache/bodies/ (from experiments/fetch_bodies.py).
+Writes labels to $ROT_DATA_DIR/labels.json (default ~/context-rot-data), outside
+the repo so a worktree cleanup can't take them, and keeps a timestamped backup
+from each start in $ROT_DATA_DIR/backups/. Offline: no Confluence calls, no
+Keychain reads.
 Bound to 127.0.0.1 only, because the pages are internal.
 """
 
@@ -9,11 +12,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import sys
 from datetime import UTC, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+
+from dotenv import find_dotenv, load_dotenv
 
 from ..storage import parse
 from .store import (
@@ -28,10 +36,30 @@ from .store import (
 
 STATIC = Path(__file__).parent / "static"
 EXCERPT_CHARS = 6000
+KEEP_BACKUPS = 30
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("ROT_DATA_DIR") or "~/context-rot-data").expanduser()
+
+
+def backup(labels: Path, keep: int = KEEP_BACKUPS) -> Path | None:
+    """Copy the labels file into backups/ and prune to the newest `keep` copies."""
+    if not labels.exists():
+        return None
+    folder = labels.parent / "backups"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = folder / f"{labels.stem}-{stamp}.json"
+    shutil.copy2(labels, dest)
+    for old in sorted(folder.glob(f"{labels.stem}-*.json"))[:-keep]:
+        if "pre-move" not in old.name:
+            old.unlink()
+    return dest
 
 
 class App:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, labels_path: Path | None = None) -> None:
         self.root = root
         self.version, self.types = load_taxonomy(root / "docs" / "taxonomy.md")
         self.docs = [
@@ -42,7 +70,7 @@ class App:
         self.by_id = {d["id"]: d for d in self.docs}
         self.order = self._order()
         self.store = LabelStore(
-            root / "labels" / "labels.json", self.version, {t.key for t in self.types}
+            labels_path or root / "labels" / "labels.json", self.version, {t.key for t in self.types}
         )
 
     def _order(self) -> list[str]:
@@ -160,11 +188,25 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Label page type and rot locally.")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--root", type=Path, default=Path.cwd())
+    ap.add_argument("--labels", type=Path, help="labels file (default $ROT_DATA_DIR/labels.json)")
     args = ap.parse_args(argv)
-    app = App(args.root)
+    load_dotenv(find_dotenv(usecwd=True))
+
+    labels = (args.labels or data_dir() / "labels.json").expanduser()
+    legacy = args.root / "labels" / "labels.json"
+    if legacy.exists() and legacy.resolve() != labels.resolve():
+        print(
+            f"error: labels found at the old location {legacy}.\n"
+            f"Move them to {labels} (or pass --labels) so they aren't lost or split.",
+            file=sys.stderr,
+        )
+        return 1
+    saved = backup(labels)
+    app = App(args.root, labels)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(app))
     done = sum(1 for p in app.pages() if p["labeled"])
     print(f"Labeling {len(app.docs)} pages ({done} done), taxonomy {app.version}")
+    print(f"Labels: {labels}" + (f"  (backup: {saved.name})" if saved else ""))
     print(f"Open http://127.0.0.1:{args.port}   (Ctrl-C to stop)")
     try:
         server.serve_forever()
