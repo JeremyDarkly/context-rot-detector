@@ -87,7 +87,7 @@ class Pipeline:
             claims = (s.parsed("rot-claims") or {}).get("claims") or []
 
             def gather() -> list[dict]:
-                return [{**c, "evidence": self.docs.evidence(c.get("query") or c.get("claim", ""), k=2, chars=1200)}
+                return [{**c, "evidence": self.docs.evidence(f'{c.get("query", "")} {c.get("claim", "")}', k=3)}
                         for c in claims[:8]]
 
             checked = await asyncio.to_thread(gather)

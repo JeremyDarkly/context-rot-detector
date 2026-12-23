@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from context_rot.corpus.confluence_related import query_terms, related_cql
-from context_rot.corpus.public_docs import best_window, parse_index, tokens
+from context_rot.corpus.public_docs import tokens
 from context_rot.llm import _converse_args
 from context_rot.pipeline.nodes import EDGES, NODES, ROOT, RUBRIC_REF
 from context_rot.pipeline.report import rescore_queue, score, stale_ish
@@ -141,25 +141,40 @@ def test_only_scoring_reads_the_rubric():
 
 # --- corpus ------------------------------------------------------------------
 
-INDEX = """# LaunchDarkly Documentation
+FULL = """# LaunchDarkly
 
-## Flags
-- [Guarded rollouts](https://launchdarkly.com/docs/home/releases/guarded-rollouts.md): Release with metrics that roll back on regression.
-- [Welcome](https://launchdarkly.com/docs/home.md)
-- [Elsewhere](https://example.com/x.md): not a docs link
+> intro
+
+# Guarded rollouts
+Source: https://launchdarkly.com/docs/home/releases/guarded-rollouts
+
+Guarded rollouts release a flag gradually and watch metrics.
+
+If a metric regresses, LaunchDarkly can roll back automatically.
+
+# Relay Proxy
+Source: https://launchdarkly.com/docs/sdk/relay-proxy
+
+The Relay Proxy keeps a local copy of flag data.
 """
 
 
-def test_parse_index():
-    pages = parse_index(INDEX)
-    assert [p.title for p in pages] == ["Guarded rollouts", "Welcome"]
-    assert pages[0].section == "Flags" and pages[1].description == ""
+def test_parse_full_splits_pages_and_passages():
+    from context_rot.corpus.public_docs import parse_full
+    ps = parse_full(FULL, passage_chars=70)
+    assert [p.title for p in ps] == ["Guarded rollouts", "Guarded rollouts", "Relay Proxy"]
+    assert ps[1].text.startswith("If a metric regresses")
+    assert ps[2].url == "https://launchdarkly.com/docs/sdk/relay-proxy"
 
 
-def test_tokens_and_window():
+def test_search_ranks_by_body_text():
+    from context_rot.corpus.public_docs import PublicDocs
+    docs = PublicDocs(text=FULL)
+    top = docs.search("automatic rollback when a metric regresses", k=2)
+    assert top[0][1].title == "Guarded rollouts"
+    assert docs.search("relay proxy local copy")[0][1].title == "Relay Proxy"
+    assert docs.search("zzz") == []
     assert tokens("How do I use the Relay Proxy v8.2?") == ["relay", "proxy", "v8.2"]
-    body = "---\nagent: x\n---\n\n# Title\n\nIntro text.\n\nGuarded rollouts watch a metric.\n\nOther."
-    assert best_window(body, "guarded rollouts metric", 60).startswith("Guarded rollouts")
 
 
 def test_related_query():
