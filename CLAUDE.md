@@ -89,7 +89,7 @@ Endpoints:
 
 ## Learnings
 
-In [README.md](README.md#learnings). Read them before tuning prompts or judges.
+In [README.md](README.md#learnings). Read them before tuning prompts or judges. The README's Roadmap and this list should match.
 
 ## Next up
 
@@ -98,5 +98,9 @@ In [README.md](README.md#learnings). Read them before tuning prompts or judges.
 3. ~~Compare page-type classifiers against the labels~~ (done: Jev, `page-type-jev`, is the typing step. On a random held-out 15 under taxonomy v3 it scored 73% vs 53–60% for Haiku/Sonnet/Opus, at $0.009 per 183 pages. Write-up with all the numbers: [docs/type-classifier-pilot.md](docs/type-classifier-pilot.md). Scripts: `experiments/type_pilot_*.py`)
 4. ~~Define the reference corpus and the first rubric version~~ (done, first cut: public docs searched locally + site-wide Confluence search; rubric v1 in [docs/rubric.md](docs/rubric.md), snippet `rot-rubric`)
 5. ~~Triage, then the per-doc fan-out~~ (done, first cut: `uv run rot-setup`, `rot-run`, `rot-report`; see [docs/agent-graph.md](docs/agent-graph.md))
-6. Rescore the rot labels (semi-reliable) from the report's queue link, then iterate on prompts and rubric against them
+6. Rescore the rot labels from the report's queue (partly done 2026-12-24: the 16 pages where the Glean run disagreed, 7 statuses changed. The control run's disagreements and the "paused" banner pages still need a pass)
 7. ~~Judges: node-level on `rot-verify`, graph-level on the verdict~~ (done: `uv run rot-judge-setup`, `rot-judge`; see [docs/agent-graph.md](docs/agent-graph.md#judges). The verdict judges catch 4 of 5 false alarms but find no missed rot, which needs better retrieval)
+8. ~~Evidence outside Confluence~~ (done, as a stopgap: `rot-run --glean-cache` reads `~/context-rot-data/evidence/glean/<page_id>.json`, filled by a Claude session through the Glean connector. Recall 42% → 69%, precision 71% → 64%, but the relabel favored Glean. Direct connection blocked on TechOps, issue #10)
+9. ~~Label a fresh held-out batch blind and run it with and without the Glean cache~~ (done 2026-12-24: 20 pages in `~/context-rot-data/batches/heldout-1224.json`, runs `heldout-control-1224` and `heldout-glean-1224`. No Glean gain: recall 67% without, 50% with, precision 57% vs 60%, one page apart)
+10. ~~Run all 183 pages~~ (done 2026-12-24: run `full-1224`, $7.81, 54 flagged, precision 85% and recall 61% on the 62 labeled pages). Next: work the proposals list. No more rescore rounds unless a change needs measuring; `--glean-cache` stays off by default
+11. Later: direct Glean connection (and Glean as a source), Drive, scheduled runs
