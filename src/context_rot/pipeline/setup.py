@@ -75,7 +75,18 @@ def sync_node(c, key: str, spec: dict, rubric_version: int, overwrite: bool) -> 
         check(c.patch(f"{base}/{key}/variations/{vkey}", json=body))
         print(f"  overwrote variation {vkey}")
     else:
-        print(f"  variation {vkey} exists; left alone")
+        # Keep any edits made in AgentControl; only move the rubric reference to the latest version.
+        current = check(r)
+        # GET returns {"items": [one entry per version]}; edit from the newest.
+        current = max(current.get("items") or [current], key=lambda v: v.get("version", 0))
+        ins = current.get("instructions") or ""
+        bumped = re.sub(rf"\{{\{{snippet\.{RUBRIC_SNIPPET}#\d+\}}\}}",
+                        f"{{{{snippet.{RUBRIC_SNIPPET}#{rubric_version}}}}}", ins)
+        if bumped != ins:
+            check(c.patch(f"{base}/{key}/variations/{vkey}", json={"instructions": bumped}))
+            print(f"  variation {vkey}: rubric reference moved to #{rubric_version}")
+        else:
+            print(f"  variation {vkey} exists; left alone")
     tgt = check(c.get(f"{base}/{key}/targeting"))
     check(c.patch(f"{base}/{key}/targeting", headers=SEMANTIC_PATCH, json={
         "environmentKey": ENV,
