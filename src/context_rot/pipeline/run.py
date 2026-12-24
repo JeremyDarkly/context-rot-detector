@@ -102,8 +102,12 @@ class Pipeline:
         if key == "rot-score":
             parts = {"triage": s.parsed("rot-triage"),
                      "claim_checks": (s.parsed("rot-verify") or {}).get("checks"),
-                     "purpose_check": s.parsed("rot-purpose")}
-            return f"{self.header(s)}\n" + json.dumps({k: v for k, v in parts.items() if v is not None}, indent=1)
+                     "purpose_check": s.parsed("rot-purpose"),
+                     "candidate_pages": [{k: c[k] for k in ("title", "newer", "last_modified")}
+                                         for c in s.data.get("candidates") or []] or None}
+            # The top of the page is where status banners ("paused", "no longer the source of truth") sit.
+            return (f"{self.header(s)}\nTop of the page:\n{page[:1500]}\n\nChecks:\n"
+                    + json.dumps({k: v for k, v in parts.items() if v is not None}, indent=1))
         if key == "rot-recommend":
             return f"{self.header(s)}\nVerdict:\n{json.dumps(s.parsed('rot-score'), indent=1)}"
         raise KeyError(f"no input builder for node {key}")
