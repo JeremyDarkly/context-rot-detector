@@ -1,6 +1,18 @@
-# context-rot-bot
+<p align="center">
+  <img src="docs/assets/rotbot-icon.svg" alt="rotbot, a pixel-art robot chomping a mouldy document" width="160">
+</p>
 
-Finds internal documents that have gone stale.
+<h1 align="center">context-rot-bot</h1>
+
+<p align="center">
+  <em>An Agent management agent graph that hunts down stale docs before they mislead anyone.</em>
+</p>
+
+<p align="center">
+  <img alt="status" src="https://img.shields.io/badge/status-in%20progress-ffd23f?style=flat-square&labelColor=141a33">
+  <img alt="built on" src="https://img.shields.io/badge/built%20on-Agent%20management-5ee0b8?style=flat-square&labelColor=141a33">
+  <img alt="mode" src="https://img.shields.io/badge/mode-read--only-8b5cf6?style=flat-square&labelColor=141a33">
+</p>
 
 context-rot-bot scans pages written by a small group of authors (Confluence first, Google Drive later) and judges whether each one is still useful and still true. For every page it returns a proposal: **archive**, **update**, **merge into another doc**, or **leave alone**. A person reviews the proposals; the bot changes nothing.
 
