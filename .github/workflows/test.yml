@@ -21,6 +21,9 @@ jobs:
       # No secrets in CI: the tests don't touch Keychain, Confluence, LaunchDarkly or Bedrock.
       # The fail backend makes any accidental keyring read raise instead of hanging.
       PYTHON_KEYRING_BACKEND: keyring.backends.fail.Keyring
+      # ld_api reads these non-secret keys at import time; no test calls the API.
+      LD_PROJECT_KEY: ci-placeholder
+      LD_ENVIRONMENT_KEY: ci-placeholder
     steps:
       - uses: actions/checkout@v7
         with:

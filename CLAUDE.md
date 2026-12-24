@@ -89,7 +89,7 @@ Endpoints:
 
 ## Dependencies
 
-Dependabot opens weekly PRs (LaunchDarkly packages grouped apart from the rest), and CI runs pytest with no secrets. Keep tests runnable without Keychain, `.env` or network. A LaunchDarkly SDK bump gets a local `rot-run` smoke test before merging; see [README.md](README.md#dependency-updates).
+Dependabot opens weekly PRs (LaunchDarkly packages grouped apart from the rest), and CI runs pytest with no secrets. Keep tests runnable without Keychain, `.env` or network (CI sets only placeholder `LD_PROJECT_KEY`/`LD_ENVIRONMENT_KEY`, which `ld_api` reads at import). Check locally from a copy outside the repo: `find_dotenv` walks up, so worktrees pick up the main checkout's `.env`. A LaunchDarkly SDK bump gets a local `rot-run` smoke test before merging; see [README.md](README.md#dependency-updates).
 
 ## Learnings
 
