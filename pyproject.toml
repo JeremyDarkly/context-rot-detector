@@ -1,0 +1,39 @@
+[project]
+name = "context-rot-bot"
+version = "0.1.0"
+description = "Judges whether Confluence (and later Drive) docs have gone stale."
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.45.7",
+    "httpx>=0.27",
+    "keyring>=25",
+    "launchdarkly-ai-server[ld]==1.4.0",
+    "launchdarkly-ai-typesafe==1.1.0",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+rot-inventory = "context_rot.inventory:main"
+rot-label = "context_rot.labeling.server:main"
+rot-setup = "context_rot.pipeline.setup:main"
+rot-run = "context_rot.pipeline.run:main"
+rot-report = "context_rot.pipeline.report:main"
+rot-judge-setup = "context_rot.pipeline.judges_setup:main"
+rot-judge = "context_rot.pipeline.judges:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+experiments = [
+    "numpy>=2.5.5",
+    "scikit-learn>=1.10.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/context_rot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
