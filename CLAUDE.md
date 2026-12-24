@@ -87,6 +87,10 @@ Endpoints:
 - Every prompt or model change in Agent management gets measured against the baseline before it counts.
 - Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
 
+## Dependencies
+
+Dependabot opens weekly PRs (LaunchDarkly packages grouped apart from the rest), and CI runs pytest with no secrets. Keep tests runnable without Keychain, `.env` or network. A LaunchDarkly SDK bump gets a local `rot-run` smoke test before merging; see [README.md](README.md#dependency-updates).
+
 ## Learnings
 
 In [README.md](README.md#learnings). Read them before tuning prompts or judges. The README's Roadmap and this list should match.
