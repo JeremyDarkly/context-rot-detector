@@ -12,6 +12,7 @@
   <img alt="status" src="https://img.shields.io/badge/status-in%20progress-ffd23f?style=flat-square&labelColor=141a33">
   <img alt="built on" src="https://img.shields.io/badge/built%20on-Agent%20management-5ee0b8?style=flat-square&labelColor=141a33">
   <img alt="mode" src="https://img.shields.io/badge/mode-read--only-8b5cf6?style=flat-square&labelColor=141a33">
+  <a href="https://github.com/JeremyDarkly/context-rot-detector/actions/workflows/test.yml"><img alt="tests" src="https://img.shields.io/github/actions/workflow/status/JeremyDarkly/context-rot-detector/test.yml?branch=main&label=tests&style=flat-square&labelColor=141a33"></a>
 </p>
 
 context-rot-bot scans pages written by a small group of authors (Confluence first, Google Drive later) and judges whether each one is still useful and still true. For every page it returns a proposal: **archive**, **update**, **merge into another doc**, or **leave alone**. A person reviews the proposals; the bot changes nothing.
@@ -77,6 +78,18 @@ uv run rot-judge runs/rot/<run id>   # verdict judges over the run
 ```
 
 Each run writes `results.jsonl` and `proposals.md` (one proposal per page, nothing changed) to `runs/rot/<run id>/`. A run over the labeled pages costs about $1.50.
+
+## Dependency updates
+
+Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens PRs every Monday: one for the LaunchDarkly packages (`launchdarkly-ai-server`, `launchdarkly-ai-typesafe`, and `launchdarkly-server-sdk` under them), one for everything else, and a monthly one for GitHub Actions. The LD packages are pinned exactly, so their PRs move the pin in `pyproject.toml` as well as `uv.lock`. CI ([.github/workflows/test.yml](.github/workflows/test.yml)) runs the unit tests on each PR with no secrets.
+
+The unit tests don't touch the live graph, so for a LaunchDarkly PR:
+
+1. Check the SDK changelogs for changes to `graph()`/`resolve_graph()`, tracking or judges.
+2. Check out the branch and run a small smoke test: `uv sync && uv run rot-run --limit 5 --seed 1`. Both branches should run, scoring should finish and `proposals.md` should be written.
+3. If anything looks different, compare with `rot-report` against a recent run before merging. This checks for regressions; it isn't a tuning round.
+
+Everything else can merge on green CI unless it's a major version.
 
 ## Setup
 
