@@ -46,7 +46,7 @@ flowchart LR
 - **Inventory** is plain code, not an agent: list, fetch metadata, dedupe, snapshot to `inventory.jsonl`.
 - **Page type** comes first. TypeSafe Jev sorts each page into one of 13 types in three lifecycles (living, snapshot, time-bound), and the lifecycle steers triage and scoring. See [docs/taxonomy.md](docs/taxonomy.md) and [docs/type-classifier-pilot.md](docs/type-classifier-pilot.md).
 - **The agent graph** (`rot-graph`) lives in LaunchDarkly Agent management: six agent configs, their edges and routing. Prompts and models live there, not in this repo. Our code fetches the graph with the AI SDK's `resolve_graph()` and walks it: routing is read from each edge, the two branches run in parallel, and scoring waits for both. See [docs/agent-graph.md](docs/agent-graph.md).
-- **The reference corpus** is the public LaunchDarkly docs (searched locally, for claim checks), a site-wide Confluence search (for newer pages that might replace this one), and the page's family: its parent, siblings and children, where a "paused" or "done" banner usually shows up first.
+- **The reference corpus** is the public LaunchDarkly docs (searched locally, for claim checks), a site-wide Confluence search (for newer pages that might replace this one), the page's family (its parent, siblings and children, where a "paused" or "done" banner usually shows up first), and optionally a Glean evidence cache: hits from Slack, Jira, Gong, Drive and other apps, filled ahead of time by a Claude session through the approved Glean connector and read with `rot-run --glean-cache`. A direct Glean connection waits on TechOps ([#10](https://github.com/JeremyDarkly/context-rot-bot/issues/10)).
 - **The rubric** is versioned config, the `rot-rubric` prompt snippet, read by the scoring node. Source and changelog: [docs/rubric.md](docs/rubric.md).
 - **Judges:** `rot-verify-judge` is attached to claim verification and runs on every call. `rot-verdict-judge` (status) and `rot-reasons-judge` (are the reasons backed) grade finished runs.
 
@@ -59,6 +59,7 @@ uv run rot-label                     # label pages at http://127.0.0.1:8765 (doc
 uv run rot-setup                     # rubric snippet, node configs and graph in Agent management
 uv run rot-judge-setup               # the three judges
 uv run rot-run --labeled             # or --pages ID,ID, or --limit N --seed S
+uv run rot-run --labeled --glean-cache  # add cached Glean hits to the purpose check
 uv run rot-report runs/rot/<run id>  # agreement with the labels, and a rescore queue
 uv run rot-judge runs/rot/<run id>   # verdict judges over the run
 ```
@@ -127,7 +128,8 @@ Pages created by the repo owner and five colleagues, selected by a CQL `creator`
 
 - **Baseline:** hand labels made with `uv run rot-label`. 60 pages have a type, and 43 of them, from five of the six authors, also have a rot label (status, reasons, recommendation). Only 10 of those 43 need attention. Labels are semi-reliable and get rescored from each report's queue.
 - Every prompt or model change in Agent management is measured against the baseline before it counts. `rot-report` gives exact agreement, precision and recall on "needs attention", and the disagreements.
-- **Where it stands (rubric v3):** 72% exact agreement, precision 43%, recall 30%. It no longer flags finished or dated pages, but it misses most pages whose situation moved on without the page saying so, because that evidence sits in other pages, Slack or Jira. Giving the purpose check the page's family didn't move recall (30%). In the one project where siblings carry a "paused" banner, the labels split between current and partly-stale on identical banners, so those labels need a rescore first. Per-version numbers: [docs/rubric.md](docs/rubric.md). Judge results: [docs/agent-graph.md](docs/agent-graph.md#judges).
+- **Where it stands (rubric v3, after the 2026-12-24 relabel):** without Glean, 31/43 exact, precision 71%, recall 42%. With the Glean evidence cache, 32/43 exact, precision 64%, recall 69% (5 false alarms, 5 missed rot), about $1.75 a run. The missed rot was mostly evidence that sat outside Confluence. Caveat: the relabel reviewed only the 16 pages where the Glean run disagreed with the labels (7 statuses changed), so the comparison favors Glean; read the recall gain as a direction, not a size. **On a held-out batch labeled blind** (20 pages, 19 with rot labels, 6 needing attention), the gain didn't hold: without Glean, precision 57% and recall 67%; with it, precision 60% and recall 50%, about $0.95 a run each. After a blind rescore of both runs' 9 disagreements (2 statuses changed, one each way): without Glean, precision 71% and recall 83%; with it, precision 80% and recall 67%. Either way the runs are one page apart in each direction, and one page moves recall by 17 points, so this is noise around no clear effect. Per-version numbers: [docs/rubric.md](docs/rubric.md). Judge results: [docs/agent-graph.md](docs/agent-graph.md#judges). Glean runs: [#10](https://github.com/JeremyDarkly/context-rot-bot/issues/10).
+- **Full run (2026-12-24, all 183 pages, Glean off):** $7.81, no errors. 54 pages flagged (7 stale, 47 partly-stale), mostly for a project that ended without the page saying so (33) or wrong facts (20); 14 current pages proposed for archiving as blank or unused. Against the 62 rot-labeled pages: precision 85%, recall 61%. Good enough to act on, as a floor rather than a complete list.
 - Run results stay local (`runs/`, gitignored), so scores can be tracked over time.
 
 ## Learnings
@@ -139,11 +141,11 @@ Pages created by the repo owner and five colleagues, selected by a CQL `creator`
 
 ## Roadmap
 
-Done, first cut: the Confluence source and inventory, the labeling tool, page typing with Jev, the reference corpus and rubric, the agent graph, and judges.
+Done, first cut: the Confluence source and inventory, the labeling tool, page typing with Jev, the reference corpus and rubric, the agent graph, judges, and Glean evidence through a cache (its recall gain on the relabeled baseline didn't hold on a blind batch).
 
 Next:
 
-1. Rescore the labels that disagree with each other, starting with the pages that share a "paused" banner.
-2. Better retrieval for macro rot: Glean (Slack, Jira, Drive) once API access is approved. This is where the missed rot is.
-3. Grow the rot-labeled set, so changes can be measured with less noise.
+1. Work the proposals list from the full run (`runs/rot/full-1224/proposals.md`), starting with the superseded pairs and the project-ended pages. No more rescore rounds unless a change needs measuring.
+2. Leave `--glean-cache` off by default. It costs a hand-filled cache per batch and showed no gain on the blind batch. Revisit if a direct Glean connection makes it free.
+3. Glean, properly: a direct connection once TechOps allows one ([#10](https://github.com/JeremyDarkly/context-rot-bot/issues/10)), then as a source as well as evidence. Until then, the cache is filled by hand per batch.
 4. Later: Drive source, scheduled runs (GitHub Actions).
