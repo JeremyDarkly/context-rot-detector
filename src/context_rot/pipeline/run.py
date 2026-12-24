@@ -24,7 +24,7 @@ from typing import Any
 from dotenv import find_dotenv, load_dotenv
 
 from .. import secrets
-from ..corpus.confluence_related import related_pages
+from ..corpus.confluence_related import family, related_pages
 from ..corpus.public_docs import PublicDocs
 from ..labeling.store import load_taxonomy
 from ..sources.confluence import COLLEAGUE_ACCOUNT_IDS, ConfluenceSource
@@ -95,10 +95,13 @@ class Pipeline:
             return "Claims, each with passages from the current public docs:\n\n" + json.dumps(checked, indent=1)
         if key == "rot-purpose":
             headings = s.data["parsed"]["headings"][:10]
-            candidates = await asyncio.to_thread(related_pages, self.confluence, s.data["doc"], headings)
-            s.data["candidates"] = candidates
-            return (f"{self.header(s)}\n{page[:6000]}\n\nCandidate pages from a site-wide search:\n"
-                    + json.dumps(candidates, indent=1))
+            candidates, fam = await asyncio.gather(
+                asyncio.to_thread(related_pages, self.confluence, s.data["doc"], headings),
+                asyncio.to_thread(family, self.confluence, s.data["doc"]["id"]))
+            s.data["candidates"], s.data["family"] = candidates, fam
+            return (f"{self.header(s)}\n{page[:6000]}\n\nThe page's family (parent, most recently changed siblings, "
+                    f"children), each with the start of its text:\n{json.dumps(fam, indent=1)}"
+                    f"\n\nCandidate pages from a site-wide search:\n{json.dumps(candidates, indent=1)}")
         if key == "rot-score":
             parts = {"triage": s.parsed("rot-triage"),
                      "claim_checks": (s.parsed("rot-verify") or {}).get("checks"),
@@ -228,6 +231,9 @@ async def run(args: argparse.Namespace) -> Path:
                 rec["evidence"] = data.get("evidence")
                 rec["candidates"] = [{k: c[k] for k in ("id", "title", "newer", "last_modified")}
                                      for c in data.get("candidates") or []]
+                fam = data.get("family") or {}
+                rec["family"] = {"parent": (fam.get("parent") or {}).get("id"),
+                                 "siblings": len(fam.get("siblings") or []), "children": len(fam.get("children") or [])}
                 rec["verdict"] = verdict(state)
                 cost = cost_of("jev", jr.usage.input, 0)
                 cost += sum(cost_of(r.model, r.usage["input"], r.usage["output"]) for r in state.results.values())
