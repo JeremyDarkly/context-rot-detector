@@ -6,7 +6,7 @@ context-rot-bot scans pages written by a small group of authors (Confluence firs
 
 It is also a proving ground for multi-agent patterns on LaunchDarkly Agent management, and serves as field demo material. Tracking card: [JMCGEE-81](https://launchdarkly.atlassian.net/browse/JMCGEE-81).
 
-> **Status:** early. The repo holds the design and guardrails; no runnable code yet. See [Roadmap](#roadmap).
+> **Status:** first cut, running locally. Inventory, labeling, page typing, the agent graph and its judges all work end to end. The scores aren't yet trustworthy enough to act on without review: see [Evaluation](#evaluation).
 
 ## What "rot" means here
 
@@ -24,7 +24,7 @@ Superseded-doc detection is expected to be the most valuable output.
 
 - **Read-only.** Nothing is written back to Confluence, Drive or Jira.
 - **No secrets in the repo.** Tokens live in the macOS Keychain, never in code, `.env`, arguments, fixtures or logs.
-- **No fetched content in the repo.** Inventories, page bodies, labels and run outputs contain internal pages, including other people's. They are gitignored (`inventory.jsonl`, `runs/`, `labels/`, `*.sqlite`).
+- **No fetched content in the repo.** Inventories, page bodies, labels and run outputs contain internal pages, including other people's. They are gitignored (`inventory.jsonl`, `runs/`, `*.sqlite`), and the hand labels live outside the repo in `~/context-rot-data/`.
 - **Other people's pages get flagged, not fixed.** The recommendation for a colleague's page is "flag to the owner".
 - **Local only** until scoring is trustworthy against the labeled baseline.
 
@@ -33,7 +33,8 @@ Superseded-doc detection is expected to be the most valuable output.
 ```mermaid
 flowchart LR
     S[Sources<br/>Confluence · Drive · …] --> I[Inventory<br/>plain code]
-    I --> T[Triage<br/>skip · light · deep]
+    I --> J[Page type<br/>Jev judge config]
+    J --> T[Triage<br/>skip · light · deep]
     T --> C[Claim extraction] --> V[Claim verification<br/>micro rot]
     T --> P[Purpose check +<br/>supersession search<br/>macro rot]
     V --> SC[Scoring<br/>rubric]
@@ -43,9 +44,26 @@ flowchart LR
 
 - **Sources** share one interface, `list_docs()` and `get_content(doc_id)`, so new sources (Drive, Jira, Glean) plug in without touching the graph.
 - **Inventory** is plain code, not an agent: list, fetch metadata, dedupe, snapshot to `inventory.jsonl`.
-- **The agent graph** runs through the LaunchDarkly AI SDK (`graph()`). Every agent is an agent config in Agent management: prompts and models live in LaunchDarkly, not in this repo.
-- **The rubric** is versioned config (an Agent management prompt snippet) read by the scoring nodes.
-- **Judges** sit on claim verification (node level) and on the final per-doc verdict (graph level).
+- **Page type** comes first. TypeSafe Jev sorts each page into one of 13 types in three lifecycles (living, snapshot, time-bound), and the lifecycle steers triage and scoring. See [docs/taxonomy.md](docs/taxonomy.md) and [docs/type-classifier-pilot.md](docs/type-classifier-pilot.md).
+- **The agent graph** (`rot-graph`) lives in LaunchDarkly Agent management: six agent configs, their edges and routing. Prompts and models live there, not in this repo. Our code fetches the graph with the AI SDK's `resolve_graph()` and walks it: routing is read from each edge, the two branches run in parallel, and scoring waits for both. See [docs/agent-graph.md](docs/agent-graph.md).
+- **The reference corpus** is the public LaunchDarkly docs (searched locally, for claim checks) and a site-wide Confluence search (for newer pages that might replace this one).
+- **The rubric** is versioned config, the `rot-rubric` prompt snippet, read by the scoring node. Source and changelog: [docs/rubric.md](docs/rubric.md).
+- **Judges:** `rot-verify-judge` is attached to claim verification and runs on every call. `rot-verdict-judge` (status) and `rot-reasons-judge` (are the reasons backed) grade finished runs.
+
+## Running it
+
+```bash
+uv sync
+uv run rot-inventory                 # list pages into inventory.jsonl
+uv run rot-label                     # label pages at http://127.0.0.1:8765 (docs/labeling.md)
+uv run rot-setup                     # rubric snippet, node configs and graph in Agent management
+uv run rot-judge-setup               # the three judges
+uv run rot-run --labeled             # or --pages ID,ID, or --limit N --seed S
+uv run rot-report runs/rot/<run id>  # agreement with the labels, and a rescore queue
+uv run rot-judge runs/rot/<run id>   # verdict judges over the run
+```
+
+Each run writes `results.jsonl` and `proposals.md` (one proposal per page, nothing changed) to `runs/rot/<run id>/`. A run over the labeled pages costs about $1.50.
 
 ## Setup
 
@@ -53,7 +71,7 @@ Requires macOS (for Keychain).
 
 ### Configuration
 
-Copy the example and fill in the two non-secret values:
+Copy the example and fill in the non-secret values:
 
 ```bash
 cp .env.example .env
@@ -63,6 +81,15 @@ cp .env.example .env
 |---|---|
 | `CLOUD_ID` | Atlassian cloud ID for the site |
 | `EMAIL` | Atlassian account email used for Basic auth |
+| `LD_PROJECT_KEY`, `LD_ENVIRONMENT_KEY` | The LaunchDarkly project and environment that hold the configs |
+| `AWS_PROFILE`, `AWS_REGION` | AWS SSO profile and region for Bedrock (no keys stored) |
+| `ROT_DATA_DIR` | Where the hand labels live; defaults to `~/context-rot-data` |
+
+### Other secrets
+
+All in the Keychain, account `$USER`: `ld-sdk-key`, `ld-api-token` (LaunchDarkly REST) and `typesafe-api-key` (Jev). Code reads them only through `context_rot.secrets.get()`, which caches each one per process, so each Keychain item prompts at most once per run.
+
+The models run on Bedrock. The profile needs `bedrock:InvokeModel`. Newer Claude models there reject `temperature`, so leave it unset in Agent management.
 
 ### Confluence token
 
@@ -94,18 +121,27 @@ Not started. Waiting on a decision between an internal OAuth client (`drive.read
 
 ## Scope
 
-Pages created by the repo owner and four colleagues, selected by a CQL `creator` filter (the account IDs are in [CLAUDE.md](CLAUDE.md)). Results only include pages the token's user can view. 161 pages as of 2026-12-23.
+Pages created by the repo owner and five colleagues, selected by a CQL `creator` filter (the account IDs are in [CLAUDE.md](CLAUDE.md)). Results only include pages the token's user can view. 183 pages as of 2026-12-23.
 
 ## Evaluation
 
-- **Baseline:** 20–30 pages from across all five authors, hand-labeled as rotted or not, and why, mixing old and recent.
-- Every prompt or model change in Agent management is measured against the baseline before it counts.
-- Run results are kept locally (JSON or SQLite, gitignored) to track rot scores over time.
+- **Baseline:** hand labels made with `uv run rot-label`. 60 pages have a type, and 43 of them, from five of the six authors, also have a rot label (status, reasons, recommendation). Only 10 of those 43 need attention. Labels are semi-reliable and get rescored from each report's queue.
+- Every prompt or model change in Agent management is measured against the baseline before it counts. `rot-report` gives exact agreement, precision and recall on "needs attention", and the disagreements.
+- **Where it stands (rubric v3):** 72% exact agreement, precision 43%, recall 30%. It no longer flags finished or dated pages, but it misses most pages whose situation moved on without the page saying so, because that evidence sits in sibling pages, Slack or Jira. Per-version numbers: [docs/rubric.md](docs/rubric.md). Judge results: [docs/agent-graph.md](docs/agent-graph.md#judges).
+- Run results stay local (`runs/`, gitignored), so scores can be tracked over time.
+
+## Learnings
+
+- **The baseline is too small to optimize against.** 43 rot-labeled pages hold about 10 that need attention, and a single run had 5 false alarms and 7 missed rot. One page moves a rate by 10–20 points, runs vary between repeats, and the labels are semi-reliable. Use it to catch big regressions and to see which kind of mistake dominates, not to tune prompts point by point. Grow the labeled set before fine-tuning.
+- **Judges that read the scorer's evidence can't find missed rot.** The verdict judges catch false alarms (unsupported reasons, a status the evidence doesn't back). Missed rot comes from evidence that was never retrieved, so recall has to come from retrieval (sibling pages, Slack, Jira), not from more judging.
+- **Keep judges narrow.** A judge that blended status, reasons and recommendation into one score gave correct verdicts the same 0.5 as wrong ones. Splitting status from reasons, with yes/no on the reasons, cut that noise.
 
 ## Roadmap
 
-1. Port the inventory loop to a Python `confluence` source module and write the snapshot
-2. Build the labeling workflow for the baseline set
-3. Define the reference corpus and the first rubric version
-4. Inventory + triage, then the per-doc fan-out
-5. Later: Drive source, scheduled runs (GitHub Actions)
+Done, first cut: the Confluence source and inventory, the labeling tool, page typing with Jev, the reference corpus and rubric, the agent graph, and judges.
+
+Next:
+
+1. Better retrieval for macro rot: sibling and child pages, and Glean (Slack, Jira, Drive) once API access is approved. This is where the missed rot is.
+2. Grow the rot-labeled set, so changes can be measured with less noise.
+3. Later: Drive source, scheduled runs (GitHub Actions).

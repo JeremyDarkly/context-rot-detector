@@ -30,6 +30,7 @@ from ..labeling.store import load_taxonomy
 from ..sources.confluence import COLLEAGUE_ACCOUNT_IDS, ConfluenceSource
 from ..storage import parse
 from .nodes import GRAPH_KEY
+from .judges import judge_summary
 from .page_types import JEV_KEY, load_types, page_input, parse_jev
 from .walker import WalkState, walk
 
@@ -224,7 +225,8 @@ async def run(args: argparse.Namespace) -> Path:
                 state = await walk(graph, pipeline.build_input, data)
                 rec["route"] = (state.parsed("rot-triage") or {}).get("route")
                 rec["nodes"] = {k: {"parsed": r.parsed, "model": r.model, "usage": r.usage,
-                                    "latency_s": r.latency_s} for k, r in state.results.items()}
+                                    "latency_s": r.latency_s, "judges": judge_summary(r.judge_results)}
+                                for k, r in state.results.items()}
                 rec["evidence"] = data.get("evidence")
                 rec["candidates"] = [{k: c[k] for k in ("id", "title", "newer", "last_modified")}
                                      for c in data.get("candidates") or []]

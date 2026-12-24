@@ -18,6 +18,8 @@ rot-label = "context_rot.labeling.server:main"
 rot-setup = "context_rot.pipeline.setup:main"
 rot-run = "context_rot.pipeline.run:main"
 rot-report = "context_rot.pipeline.report:main"
+rot-judge-setup = "context_rot.pipeline.judges_setup:main"
+rot-judge = "context_rot.pipeline.judges:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]

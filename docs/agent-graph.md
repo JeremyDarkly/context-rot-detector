@@ -51,16 +51,35 @@ uv run rot-run --labeled            # or --pages ID,ID, or --limit N --seed S
 uv run rot-report runs/rot/<run id> # report.md: rescore queue, agreement, disagreements
 ```
 
-Once the configs exist, AgentControl owns the prompts and models; `nodes.py` is only the starting point. Results, proposals and reports go to `runs/rot/<run id>/` (gitignored). Judges aren't wired yet.
+Once the configs exist, AgentControl owns the prompts and models; `nodes.py` is only the starting point. Results, proposals and reports go to `runs/rot/<run id>/` (gitignored).
 
-## Reference corpus
+## Judges
 
-| Source | Good for | Access today |
-|---|---|---|
-| Public LaunchDarkly docs (`launchdarkly.com/docs/llms.txt`, 995 pages as markdown; `sitemap.xml` has `lastmod`) | Micro rot in product claims: renamed features, old APIs, changed behaviour | Public, no auth |
-| Confluence CQL search, whole site | Macro rot: newer pages on the same topic, by anyone | Existing read-only token |
-| The inventory itself | Superseded by a newer page from the same six authors | Have it |
-| Glean (Confluence, Slack, Jira, Drive, docs) | Both, and the broadest | Not at runtime: API access is waiting on IT |
-| Jira | Tickets described as open that are now closed | Needs a Jira read scope; the token is Confluence-only |
+| Judge | Grades | How it runs | Where the score goes |
+|---|---|---|---|
+| `rot-verify-judge` | Each claim verdict against the passages `rot-verify` was given | Attached to `rot-verify` v1 at 100% sampling; `run_node` runs it on every verify call | Metric `$ld:ai:judge:rot-verify-judge`, and `nodes.rot-verify.judges` in results.jsonl |
+| `rot-verdict-judge` | The final status only, under the same `rot-rubric` snippet the scorer reads | `uv run rot-judge runs/rot/<run id>` over a finished run, so older runs can be judged too | Metric `$ld:ai:judge:rot-verdict-judge`, and `judges.jsonl` + `judges.md` in the run folder |
+| `rot-reasons-judge` | Yes or no: is every micro and macro reason backed by the evidence | Same `rot-judge` call | Metric `$ld:ai:judge:rot-reasons-judge`, same files |
 
-Start with the public docs and Confluence search. Add Glean when it's approved.
+```
+uv run rot-judge-setup              # all three judges, and the attachment (idempotent; --overwrite, --sampling)
+uv run rot-judge runs/rot/<run id>  # --data-root if inventory.jsonl and runs/cache are elsewhere
+```
+
+All three are Sonnet 5.5 judge configs in messages mode. Their prompts give criteria only and end with `{{message_history}}`, where the SDK adds the `{score, reasoning}` format. The REST API calls an attached judge `judgeConfigKey`; the evaluated config the SDK reads calls it `key`. The verify judge adds one Sonnet call per deep page (about $0.03).
+
+`judges.md` sorts the labeled pages by kind of mistake (agree, false alarm, missed rot, other) and counts the low scores (0.5 or below) in each.
+
+**Results on run `labeled-v3-family` (2026-12-24, 43 labeled pages: 5 false alarms, 7 missed rot, 2 other):**
+
+| Judges | Cost | False alarms scored low | Missed rot scored low | Correct verdicts scored low | Low scores that are real mistakes |
+|---|---|---|---|---|---|
+| v1: one judge grading status, reasons and recommendation together | $0.55 | 3 of 5 | 1 of 7 | 7 of 29 | 42% |
+| v2: status judge alone | | 3 of 5 | 1 of 7 | 3 of 29 | 57% |
+| v2: status or reasons judge low | $0.79 | 4 of 5 | 1 of 7 | 4 of 29 | 56% |
+
+- These are counts of 5, 7 and 29 pages, so one page moves a rate a lot. Read them as direction, not as numbers to tune against.
+- The judges are a false-alarm check. Together they catch 4 of the 5 pages wrongly flagged, so they can screen flagged pages before you read them.
+- They don't find missed rot, and aren't expected to: the evidence was never retrieved, and the judges see only what the scorer saw. Recall has to come from retrieval (sibling pages, Slack, Jira).
+- v1's prompt put "around 0.5" on any small flaw, so correct verdicts scored as low as wrong ones. Splitting status from reasons, and making the reasons judge strictly yes or no, cut that noise from 7 to 4.
+- Some low scores on correct verdicts are worth a look as labels: the status judge called one partly-stale PRD stale. And 2 low reasons scores sit on correct statuses with an unsupported reason, which counts as a real error, but this table can't show it.

@@ -87,6 +87,10 @@ Endpoints:
 - Every prompt or model change in Agent management gets measured against the baseline before it counts.
 - Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
 
+## Learnings
+
+In [README.md](README.md#learnings). Read them before tuning prompts or judges.
+
 ## Next up
 
 1. ~~Port the bash inventory loop to a Python `confluence` source module and write the snapshot~~ (done: `uv run rot-inventory`)
@@ -95,4 +99,4 @@ Endpoints:
 4. ~~Define the reference corpus and the first rubric version~~ (done, first cut: public docs searched locally + site-wide Confluence search; rubric v1 in [docs/rubric.md](docs/rubric.md), snippet `rot-rubric`)
 5. ~~Triage, then the per-doc fan-out~~ (done, first cut: `uv run rot-setup`, `rot-run`, `rot-report`; see [docs/agent-graph.md](docs/agent-graph.md))
 6. Rescore the rot labels (semi-reliable) from the report's queue link, then iterate on prompts and rubric against them
-7. Judges: node-level on `rot-verify`, graph-level on the verdict (not wired yet)
+7. ~~Judges: node-level on `rot-verify`, graph-level on the verdict~~ (done: `uv run rot-judge-setup`, `rot-judge`; see [docs/agent-graph.md](docs/agent-graph.md#judges). The verdict judges catch 4 of 5 false alarms but find no missed rot, which needs better retrieval)
