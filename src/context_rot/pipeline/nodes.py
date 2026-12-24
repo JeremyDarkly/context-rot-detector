@@ -74,6 +74,8 @@ You get the page (type, lifecycle, dates, text), today's date, the page's family
 
 The family is the best evidence that the situation has moved on. A banner on the parent or on siblings ("this project has been paused", "deprecated", "no longer the source of truth"), or newer siblings that carry the same work forward, mean the effort paused, ended or changed. If this page carries the same banner, or is plainly a dated record, that is fine. If it describes the effort as live and says nothing, that is "project-ended".
 
+Some candidates may come from other company sources (Slack, Jira, Gong, Drive and others), each marked with its source. Count one as a sign that the situation moved on only if it says so directly: the effort was paused, stopped, shipped, cancelled or decided differently, or it is a newer document with the same purpose for the same reader. Newer activity on a related topic (meetings, tickets, threads, other projects, the product being used) is not by itself a sign that this page's effort ended or that the page was replaced. Only a document, such as a published guide or a newer page, can be "superseded_by"; a message or ticket cannot.
+
 Decide which of these apply:
 - "superseded": a candidate covers the same purpose for the same reader, is newer, and would replace this page. A merely related page is not a replacement. Give its id.
 - "project-ended": the project or effort it serves has shipped, paused, stopped or ended, judging by the page itself, its family, the dates or the candidates, and the page doesn't say so.
