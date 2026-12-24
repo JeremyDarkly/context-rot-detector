@@ -7,6 +7,7 @@ Usage:
     uv run rot-run --labeled            # every page with a rot label
     uv run rot-run --pages ID,ID        # chosen pages
     uv run rot-run --limit 10 --seed 1  # a random sample
+    uv run rot-run --labeled --glean-cache  # add cached Glean evidence to the purpose check
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from typing import Any
 from dotenv import find_dotenv, load_dotenv
 
 from .. import secrets
+from ..corpus import glean_cache
 from ..corpus.confluence_related import family, related_pages
 from ..corpus.public_docs import PublicDocs
 from ..labeling.store import load_taxonomy
@@ -61,8 +63,10 @@ def age_days(iso: str | None, now: datetime) -> int | None:
 class Pipeline:
     """Builds each node's input from the page, the corpus and earlier nodes' results."""
 
-    def __init__(self, confluence: ConfluenceSource, docs: PublicDocs, lifecycles: dict[str, str]) -> None:
+    def __init__(self, confluence: ConfluenceSource, docs: PublicDocs, lifecycles: dict[str, str],
+                 glean: bool = False) -> None:
         self.confluence = confluence
+        self.glean = glean
         self.docs = docs
         self.lifecycles = lifecycles
         self.today = datetime.now(UTC)
@@ -99,15 +103,20 @@ class Pipeline:
             candidates, fam = await asyncio.gather(
                 asyncio.to_thread(related_pages, self.confluence, s.data["doc"], headings),
                 asyncio.to_thread(family, self.confluence, s.data["doc"]["id"]))
+            where = "a site-wide search"
+            if self.glean:
+                candidates = candidates + glean_cache.candidates(s.data["doc"])
+                where = ("a site-wide Confluence search, then other company sources (Slack, Jira, Gong, Drive, "
+                         "the public docs and others; each marked with its source) changed after this page")
             s.data["candidates"], s.data["family"] = candidates, fam
             return (f"{self.header(s)}\n{page[:6000]}\n\nThe page's family (parent, most recently changed siblings, "
                     f"children), each with the start of its text:\n{json.dumps(fam, indent=1)}"
-                    f"\n\nCandidate pages from a site-wide search:\n{json.dumps(candidates, indent=1)}")
+                    f"\n\nCandidate pages from {where}:\n{json.dumps(candidates, indent=1)}")
         if key == "rot-score":
             parts = {"triage": s.parsed("rot-triage"),
                      "claim_checks": (s.parsed("rot-verify") or {}).get("checks"),
                      "purpose_check": s.parsed("rot-purpose"),
-                     "candidate_pages": [{k: c[k] for k in ("title", "newer", "last_modified")}
+                     "candidate_pages": [{k: c[k] for k in ("source", "title", "newer", "last_modified") if k in c}
                                          for c in s.data.get("candidates") or []] or None}
             # The top of the page is where status banners ("paused", "no longer the source of truth") sit.
             return (f"{self.header(s)}\nTop of the page:\n{page[:1500]}\n\nChecks:\n"
@@ -188,7 +197,7 @@ async def run(args: argparse.Namespace) -> Path:
     _, tax = load_taxonomy(Path("docs/taxonomy.md"))
     lifecycles = {t.key: t.lifecycle for t in tax}
     confluence = ConfluenceSource.from_env()
-    pipeline = Pipeline(confluence, PublicDocs(), lifecycles)
+    pipeline = Pipeline(confluence, PublicDocs(), lifecycles, glean=args.glean_cache)
 
     await init_client({"sdkKey": secrets.get(secrets.LD_SDK_KEY)})
     handlers = bedrock_handlers()
@@ -231,7 +240,7 @@ async def run(args: argparse.Namespace) -> Path:
                                     "latency_s": r.latency_s, "judges": judge_summary(r.judge_results)}
                                 for k, r in state.results.items()}
                 rec["evidence"] = data.get("evidence")
-                rec["candidates"] = [{k: c[k] for k in ("id", "title", "newer", "last_modified")}
+                rec["candidates"] = [{k: c[k] for k in ("source", "id", "title", "newer", "last_modified") if k in c}
                                      for c in data.get("candidates") or []]
                 fam = data.get("family") or {}
                 rec["family"] = {"parent": (fam.get("parent") or {}).get("id"),
@@ -275,6 +284,8 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0, help="random sample of this many")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--run-id", default="", help="resume or extend an existing run")
+    ap.add_argument("--glean-cache", action="store_true",
+                    help="add cached Glean hits (ROT_DATA_DIR/evidence/glean) to the purpose check's candidates")
     asyncio.run(run(ap.parse_args()))
 
 
