@@ -1,6 +1,6 @@
 # context-rot-bot
 
-Scans documents written by me and a few colleagues (Confluence first, Drive later) and judges whether each one has gone stale: is it still useful and valid? Built as an AgentControl agent graph, as a proving ground for multi-agent patterns on LaunchDarkly and as field demo material.
+Scans documents written by me and a few colleagues (Confluence first, Drive later) and judges whether each one has gone stale: is it still useful and valid? Built as an Agent management agent graph, as a proving ground for multi-agent patterns on LaunchDarkly and as field demo material.
 
 Tracking card: JMCGEE-81 (https://launchdarkly.atlassian.net/browse/JMCGEE-81)
 
@@ -69,22 +69,22 @@ Endpoints:
 
 - **Sources** sit behind one interface: `list_docs()` and `get_content(doc_id)`. Confluence first; Drive, Jira or Glean plug in later without touching the graph.
 - **Inventory is plain code, not an agent.** List, fetch metadata, dedupe, snapshot to `inventory.jsonl`.
-- **The graph runs through the LaunchDarkly AI SDK** (`graph()`), with every agent defined as an AgentControl config. Don't hardcode prompts or models in this repo; that's the point of the exercise.
+- **The graph runs through the LaunchDarkly AI SDK** (`graph()`), with every agent defined as an agent config in Agent management. Don't hardcode prompts or models in this repo; that's the point of the exercise.
+- **Micro vs macro rot:** micro is claim-level (wrong versions, renamed features, broken links, departed owners, closed tickets described as open). Macro is purpose-level (project ended, audience gone, superseded). Superseded-doc detection is likely the most valuable output.
 - Graph shape:
   1. Triage (cheap model): skip / light check / deep check
   2. Per doc, in parallel: claim extraction → claim verification against the reference corpus (micro rot), and a purpose check including a search for newer docs that supersede it (macro rot)
   3. Scoring: micro + macro under the rubric
   4. Recommender: archive / update / merge into another doc / leave alone
-- **Rubric** is versioned config (an AgentControl prompt snippet) read by the scoring nodes, not an agent of its own.
-- **Page types:** 13 types in 3 lifecycles (living, snapshot, time-bound) plus other, defined in [docs/taxonomy.md](docs/taxonomy.md). At runtime they come from the AgentControl prompt snippet `page-taxonomy`. Change both together and bump the version.
+- **Rubric** is versioned config (an Agent management prompt snippet) read by the scoring nodes, not an agent of its own.
+- **Page types:** 13 types in 3 lifecycles (living, snapshot, time-bound) plus other, defined in [docs/taxonomy.md](docs/taxonomy.md). At runtime they come from the Agent management prompt snippet `page-taxonomy`. Change both together and bump the version.
 - **Judges:** node-level on claim verification, graph-level on the final per-doc verdict.
-- **Micro vs macro rot:** micro is claim-level (wrong versions, renamed features, broken links, departed owners, closed tickets described as open). Macro is purpose-level (project ended, audience gone, superseded). Superseded-doc detection is likely the most valuable output.
 - For other people's pages, the recommendation is "flag to the owner", not "fix".
 
 ## Evaluation
 
 - Baseline: hand labels in `~/context-rot-data/labels.json` (outside the repo; `ROT_DATA_DIR` overrides it), made with `uv run rot-label`, with a backup on every start. Type for all pages; rot for a subset. Only 4 of the 183 pages are mine, so the rot subset includes colleagues' pages, mixing old and recent.
-- Every prompt or model change in AgentControl gets measured against the baseline before it counts.
+- Every prompt or model change in Agent management gets measured against the baseline before it counts.
 - Run results are kept (JSON or SQLite, gitignored) so rot scores can be tracked over time.
 
 ## Next up
