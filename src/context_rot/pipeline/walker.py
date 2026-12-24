@@ -116,6 +116,8 @@ async def walk(graph: Any, build_input: BuildInput, data: dict[str, Any]) -> Wal
             t = time.monotonic()
             opts = {"from": graph.get_node(reached_from[0])} if reached_from else {}
             res = await graph.run_node(node, text, opts)
+            if parse_json(res["response"]) is None:  # a cut-off or malformed reply: one retry
+                res = await graph.run_node(node, text, opts)
             out = res["response"]
             usage = res.get("usage") or {}  # run_node returns a dict; config().invoke a UsageDict
             if not isinstance(usage, dict):

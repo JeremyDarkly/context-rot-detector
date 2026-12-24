@@ -58,8 +58,11 @@ Each version run once over the same pages (2026-12-24 labels, 10 of them rescore
 | v1 | 51% | 62% | 37% | 70% | 20 | $1.40 |
 | v2 | 74% | 76% | 50% | 20% | 4 | $1.45 |
 | v3 | 72% | 74% | 43% | 30% | 8 | $1.52 |
+| v3 + page family | 67% | 71% | 38% | 30% | 9 | $1.61 |
 
 v1 flagged too much: finished, dated or paused pages. v2 and v3 fixed that but miss most labeled pages whose situation moved on without saying so. The pipeline rarely has evidence that a project paused or a partnership changed: that knowledge lives in sibling pages, Slack or Jira, not in the page or the public docs.
+
+Adding the page's family (parent, siblings, children, with the start of each) didn't move recall. In the one project where siblings carry a "paused" banner, every page also carries it, and the labels split: two such pages are labeled current and three partly-stale, with identical banners. The pipeline calls all five current. Those three labels are worth a rescore before reading more into recall.
 
 ## Changelog
 

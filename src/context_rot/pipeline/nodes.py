@@ -70,9 +70,13 @@ For a contradicted claim, give the reason: "wrong-facts" or "renamed". Never mar
         "max_tokens": 3000,
         "instructions": f"""You judge whether a Confluence page still serves its purpose, and whether a newer page has replaced it.
 
-You get the page (type, lifecycle, dates, text), today's date, and candidate pages from a site-wide search, each marked newer or not. Decide which of these apply:
+You get the page (type, lifecycle, dates, text), today's date, the page's family (its parent, its most recently changed sibling pages and its child pages, each with dates and the start of its text), and candidate pages from a site-wide search, each marked newer or not.
+
+The family is the best evidence that the situation has moved on. A banner on the parent or on siblings ("this project has been paused", "deprecated", "no longer the source of truth"), or newer siblings that carry the same work forward, mean the effort paused, ended or changed. If this page carries the same banner, or is plainly a dated record, that is fine. If it describes the effort as live and says nothing, that is "project-ended".
+
+Decide which of these apply:
 - "superseded": a candidate covers the same purpose for the same reader, is newer, and would replace this page. A merely related page is not a replacement. Give its id.
-- "project-ended": the project or effort it serves has shipped, stopped or ended, judging by the page itself, the dates, or the candidates.
+- "project-ended": the project or effort it serves has shipped, paused, stopped or ended, judging by the page itself, its family, the dates or the candidates, and the page doesn't say so.
 - "period-ended": the period it covers (a quarter, an event, a sprint) is over.
 - "audience-gone": nobody it was written for still needs it.
 

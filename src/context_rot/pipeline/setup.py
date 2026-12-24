@@ -3,7 +3,7 @@
 Idempotent. The rubric snippet gets a new version when docs/rubric.md changes.
 Existing variations are left alone (AgentControl is the source of truth once
 they exist) unless --overwrite is passed. Usage:
-    uv run rot-setup [--overwrite]
+    uv run rot-setup [--overwrite [NODE,NODE]]
 """
 
 from __future__ import annotations
@@ -114,13 +114,15 @@ def sync_graph(c) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--overwrite", action="store_true", help="replace existing node variations with nodes.py")
+    ap.add_argument("--overwrite", nargs="?", const="all", default="",
+                    help="replace existing node variations with nodes.py: all of them, or a comma-separated list")
     args = ap.parse_args()
     doc_version, text = rubric_text()
     with client() as c:
         rubric_version = sync_snippet(c, doc_version, text)
         for key, spec in NODES.items():
-            sync_node(c, key, spec, rubric_version, args.overwrite)
+            overwrite = args.overwrite == "all" or key in args.overwrite.split(",")
+            sync_node(c, key, spec, rubric_version, overwrite)
         sync_graph(c)
 
 
